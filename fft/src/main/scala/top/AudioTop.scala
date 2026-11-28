@@ -46,6 +46,8 @@ class AudioTop(val samples: Int, val overlapSamples: Int, val width: Int, val sa
   // Module instantiations
   val mic = Module(new Microphone(width))
   val dsp = Module(new FFTDsp(width, samples, bands))
+  // Frames are currently independent; overlap remains disabled in FFTDsp.
+  dsp.firstFrame := true.B
   val loader = Module(new FrameLoader(width, samples, recordingSamples))
   val store = Module(new FrameStore(width, samples, recordingSamples))
   val speaker = Module(new Speaker(width, recordingSamples, sampleRate, clkFreq))

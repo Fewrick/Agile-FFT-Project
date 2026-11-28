@@ -4,6 +4,7 @@ package dsp
 import util.FrequencyMaskReference.maskIndex
 import util.SignalTestUtils.wrapSigned
 import chisel3._
+import chisel3.util.log2Ceil
 import chiseltest._
 import chiseltest.simulator.VerilatorBackendAnnotation
 import org.scalatest.flatspec.AnyFlatSpec
@@ -48,12 +49,75 @@ class FFTDspTest extends AnyFlatSpec with ChiselScalatestTester with Matchers {
   // Hardware test
   // --------------------------------------------------
 
+  it should "blend overlapping IFFT frames and discard history for a new sequence" in {
+    val overlap = samples / 2
+    test(new FFTDsp(inputWidth, samples, bands, overlap))
+      .withAnnotations(Seq(VerilatorBackendAnnotation)) { dut =>
+        dut.io.start.poke(false.B)
+        dut.io.writeEn.poke(false.B)
+        dut.io.readEn.poke(false.B)
+        dut.io.readAddr.poke(0.U)
+        dut.io.writeAddr.poke(0.U)
+        dut.io.writeData.poke(0.S)
+        dut.io.mask.poke(0.U)
+        dut.firstFrame.poke(true.B)
+        dut.clock.step()
+
+        val rng = new Random(123)
+        val signal = Seq.fill(samples * 4)(rng.nextInt(256) - 128)
+        var previous = Seq.empty[Int]
+        for (frame <- 0 until 5) {
+          val input = signal.slice(frame * (samples - overlap), frame * (samples - overlap) + samples)
+          val mask = Seq(0xFFFF, 0x00FF, 0x0000, 0xFFFF, 0xAAAA)(frame)
+          val first = frame == 0 || frame == 3
+          val raw = referenceDSP(input, mask).map(v => wrapSigned(v, inputWidth))
+          val expected = raw.zipWithIndex.map { case (b, i) =>
+            if (!first && i < overlap) {
+              val a = previous(samples - overlap + i)
+              a + ((i * (b - a)) >> log2Ceil(overlap))
+            } else b
+          }
+          for ((value, i) <- input.zipWithIndex) {
+            dut.io.writeEn.poke(true.B)
+            dut.io.writeAddr.poke(i.U)
+            dut.io.writeData.poke(value.S)
+            dut.clock.step()
+          }
+          dut.io.writeEn.poke(false.B)
+          dut.firstFrame.poke(first.B)
+          dut.io.mask.poke(mask.U)
+          dut.io.start.poke(true.B)
+          dut.clock.step()
+          dut.io.start.poke(false.B)
+          var cycles = 0
+          while (!dut.io.done.peek().litToBoolean && cycles < maxCycles) {
+            dut.clock.step()
+            cycles += 1
+          }
+          dut.io.done.expect(true.B)
+          dut.io.busy.expect(false.B)
+          for ((value, i) <- expected.zipWithIndex) {
+            dut.io.readEn.poke(true.B)
+            dut.io.readAddr.poke(i.U)
+            dut.clock.step()
+            withClue(s"Frame $frame, sample $i: ") {
+              dut.io.readData.expect(value.S)
+            }
+          }
+          dut.io.readEn.poke(false.B)
+          dut.clock.step(3)
+          previous = raw
+        }
+      }
+  }
+
   it should "correctly perform FFT, filtering and IFFT" in {
 
     test(new FFTDsp(inputWidth, samples, bands))
       .withAnnotations(Seq(VerilatorBackendAnnotation)) { dut =>
 
       // Initialize inputs
+      dut.firstFrame.poke(true.B)
       dut.io.writeEn.poke(false.B)
       dut.io.writeAddr.poke(0.U)
       dut.io.writeData.poke(0.S)

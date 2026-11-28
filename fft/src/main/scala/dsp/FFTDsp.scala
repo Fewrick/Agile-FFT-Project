@@ -5,9 +5,18 @@ import chisel3._
 import chisel3.util._
 import fft.{FFTSeq, IFFTSeq}
 import filter.BandpassFilter
+import arithmetic.LinearInterpolation
 
-class FFTDsp(override val inputDataWidth: Int, override val samples: Int, override val bands: Int) extends DspTop(inputDataWidth, samples, SInt(inputDataWidth.W), bands) {
+/** With overlap enabled, consecutive input frames must have hop size
+  * samples - overlapSamples. Read all samples from the first output frame;
+  * subsequent heads replace the preceding frame's tail in the destination.
+  * Assert firstFrame with start to begin an independent sequence.
+  */
+class FFTDsp(override val inputDataWidth: Int, override val samples: Int, override val bands: Int, val overlapSamples: Int = 0) extends DspTop(inputDataWidth, samples, SInt(inputDataWidth.W), bands) {
     require(samples >= 2 && isPow2(samples))
+    require(overlapSamples == 0 || (overlapSamples >= 2 && isPow2(overlapSamples) && overlapSamples <= samples / 2))
+
+    val firstFrame = IO(Input(Bool()))
 
     val fftWidth = inputDataWidth + log2Ceil(samples)
 
@@ -96,11 +105,41 @@ class FFTDsp(override val inputDataWidth: Int, override val samples: Int, overri
 
     ifft.io.out.ready := busy
 
+    // Match the existing PCM conversion before retaining or blending samples.
+    val pcmSample = Wire(SInt(inputDataWidth.W))
+    pcmSample := ifft.io.out.data.re
+    val outputSample = WireDefault(pcmSample)
+
+    if (overlapSamples > 0) {
+        val tail = Reg(Vec(overlapSamples, SInt(inputDataWidth.W)))
+        val hasTail = RegInit(false.B)
+        val overlapWidth = log2Ceil(overlapSamples)
+        val interpolation = Module(new LinearInterpolation(inputDataWidth, samples, overlapSamples))
+        interpolation.io.a := tail(outputIndex(overlapWidth - 1, 0))
+        interpolation.io.b := pcmSample
+        interpolation.io.index := outputIndex(overlapWidth - 1, 0)
+
+        when(hasTail && outputIndex < overlapSamples.U) {
+            outputSample := interpolation.io.out
+        }
+        when(io.start && !busy && firstFrame) {
+            hasTail := false.B
+        }
+        when(ifft.io.out.fire) {
+            when(outputIndex >= (samples - overlapSamples).U) {
+                tail(outputIndex(overlapWidth - 1, 0)) := pcmSample
+            }
+            when(outputIndex === lastIndex) {
+                hasTail := true.B
+            }
+        }
+    }
+
     when(ifft.io.out.fire) {
         // Store only the real component
         memOut.write(
             outputIndex,
-            ifft.io.out.data.re
+            outputSample
         )
 
         when(outputIndex === lastIndex) {
