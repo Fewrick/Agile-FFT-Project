@@ -20,6 +20,7 @@ The projects central feature is a parameterized, hardware-based audio pipeline t
 - **Frequency-domain filtering:** A 16-bit mask controls which groups of frequency bins pass through and which are zeroed. The bin mapping accounts for the FFT's mirrored spectrum.
 - **Complete audio-processing chain:** The integrated design captures a block of audio, runs the FFT, applies the filter, performs the inverse FFT, and makes the processed samples available for playback. 
 - **Microphone input:** Accepts a PDM microphone signal, decimates it to PCM samples, and captures samples for processing.
+- **Frame interpolation:** Overlapping IFFT frames are crossfaded with linear interpolation before playback. Each processing pass starts with fresh interpolation history.
 - **Speaker output:** Outputs processed audio through a PWM speaker interface.
 - **Hardware generation and testing:** The chisel design can generate Verilog, and the repository includes tests for transform behavior, filtering, audio I/O, and top-level integration. 
 
@@ -116,6 +117,18 @@ make rtl TOP=AudioTop SAMPLES=64 WIDTH=8
 ```
 
 `SAMPLES` must be a power of two and at least 2. The supplied AudioTop FPGA constraints are for an 8-bit output, so use `WIDTH=8` with those constraints.
+
+AudioTop uses 50% frame overlap by default (`OVERLAP_SAMPLES=SAMPLES/2`).
+Frames advance by `SAMPLES - OVERLAP_SAMPLES`; the blended head of each frame
+replaces the preceding frame's tail. Partial final frames are zero-padded for
+processing and trimmed when stored, preserving the recording length. Use
+`OVERLAP_SAMPLES=0` to disable interpolation. Otherwise, overlap must be a power
+of two from 2 through `SAMPLES/2`; use zero for a two-sample transform.
+For example:
+
+```bash
+make rtl TOP=AudioTop SAMPLES=32 OVERLAP_SAMPLES=16
+```
 
 *The default Makefile top is `UartTop`; select `TOP=AudioTop` explicitly for the FFT audio pipeline. `UartTop` currently uses `EmptyDsp`, not the FFT/filter/IFFT pipeline.* 
 **(This will change when we are done with everything?)**

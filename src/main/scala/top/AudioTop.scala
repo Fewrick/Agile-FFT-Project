@@ -16,7 +16,12 @@ class AudioTop(val samples: Int, val overlapSamples: Int, val width: Int, val sa
   require(recordingSamples >= samples)
   require(recordingSamples % samples == 0, "recordingSamples must be divisible by samples")
 
-  val frames = recordingSamples / samples
+  require(overlapSamples == 0 ||
+    (overlapSamples >= 2 && isPow2(overlapSamples) && overlapSamples <= samples / 2),
+    "Overlap must be zero or a power of two between 2 and samples / 2")
+
+  val hopSamples = samples - overlapSamples
+  val frames = 1 + (recordingSamples - samples + hopSamples - 1) / hopSamples
   val recordingAddrWidth = math.max(1, log2Ceil(recordingSamples))
 
   // Debug print for the parameters
@@ -45,9 +50,7 @@ class AudioTop(val samples: Int, val overlapSamples: Int, val width: Int, val sa
 
   // Module instantiations
   val mic = Module(new Microphone(width))
-  val dsp = Module(new FFTDsp(width, samples, bands))
-  // Frames are currently independent; overlap remains disabled in FFTDsp.
-  dsp.firstFrame := true.B
+  val dsp = Module(new FFTDsp(width, samples, bands, overlapSamples))
   val loader = Module(new FrameLoader(width, samples, recordingSamples))
   val store = Module(new FrameStore(width, samples, recordingSamples))
   val speaker = Module(new Speaker(width, recordingSamples, sampleRate, clkFreq))
@@ -69,7 +72,9 @@ class AudioTop(val samples: Int, val overlapSamples: Int, val width: Int, val sa
 
   // Starting address of the current FFT frame in recordingMem
   val frameStart = RegInit(0.U(recordingAddrWidth.W))
-  val lastFrameStart = (recordingSamples - samples).U(recordingAddrWidth.W)
+  val lastFrameStart = ((frames - 1) * hopSamples).U(recordingAddrWidth.W)
+  // Reset the retained IFFT tail on every new processing pass.
+  dsp.firstFrame := frameStart === 0.U
 
   // Microphone
   mic.io.micEn := true.B
@@ -197,7 +202,7 @@ class AudioTop(val samples: Int, val overlapSamples: Int, val width: Int, val sa
         when(frameStart === lastFrameStart) {
           state := ProcessingDone
         }.otherwise {
-          frameStart := frameStart + samples.U
+          frameStart := frameStart + hopSamples.U
           state := LoadFrame
         }
       }

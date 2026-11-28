@@ -47,14 +47,17 @@ class FrameLoader(val width: Int, val samples: Int, val recordingSamples: Int) e
   // The destination address is local to the FFT frame:
   //
   // writeAddr = index
-  io.readEn   := state === Load
-  io.readAddr := baseAddr + index
+  // A partial final frame is zero-padded without reading beyond the recording.
+  val address = baseAddr +& index
+  val inBounds = address < recordingSamples.U
+  io.readEn   := state === Load && inBounds
+  io.readAddr := address
 
   // SyncReadMem has one cycle of read latency.
   // Delay the write address and enable to align with readData.
-  io.writeEn   := RegNext(io.readEn, false.B)
-  io.writeAddr := RegEnable(index, io.readEn)
-  io.writeData := io.readData
+  io.writeEn   := RegNext(state === Load, false.B)
+  io.writeAddr := RegEnable(index, state === Load)
+  io.writeData := Mux(RegNext(inBounds, false.B), io.readData, 0.S)
 
   io.busy := state === Load || state === Drain
   io.done := state === Done
@@ -62,7 +65,7 @@ class FrameLoader(val width: Int, val samples: Int, val recordingSamples: Int) e
   switch(state) {
     is(Idle) {
       when(io.start) {
-        assert(io.frameStart <= (recordingSamples - samples).U)
+        assert(io.frameStart < recordingSamples.U)
         baseAddr := io.frameStart
         index := 0.U
         state := Load

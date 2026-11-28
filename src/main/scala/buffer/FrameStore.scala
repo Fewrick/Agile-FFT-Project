@@ -60,15 +60,16 @@ class FrameStore(val width: Int, val samples: Int, val recordingSamples: Int) ex
   switch(state) {
     is(Idle) {
       when(io.start) {
-        assert(io.frameStart <= (recordingSamples - samples).U)
+        assert(io.frameStart < recordingSamples.U)
         baseAddr := io.frameStart
         index := 0.U
         state := Store
       }
     }
 
+    // Trim a partial final frame to the original recording length.
     is(Store) {
-      when(index === (samples - 1).U) {
+      when(index === (samples - 1).U || (baseAddr +& index) === (recordingSamples - 1).U) {
         state := Drain
       }.otherwise {
         index := index + 1.U

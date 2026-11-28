@@ -13,7 +13,14 @@ class AudioConfigurationTest extends AnyFlatSpec {
       (4, 8, 12500, 8, 50000000),
       (3, 8, 12500, 9, 100000000))) {
       intercept[IllegalArgumentException] {
-        (new ChiselStage).emitChirrtl(new AudioTop(n, w, rate, length, clock, bands = 16))
+        (new ChiselStage).emitChirrtl(new AudioTop(n, 0, w, rate, length, clock, bands = 16))
+      }
+    }
+  }
+  it should "reject unsupported interpolation overlaps" in {
+    for (overlap <- Seq(-1, 1, 3, 8)) {
+      intercept[IllegalArgumentException] {
+        (new ChiselStage).emitChirrtl(new AudioTop(8, overlap, 8, 12500, 24, bands = 16))
       }
     }
   }
