@@ -27,42 +27,53 @@ The projects central feature is a parameterized, hardware-based audio pipeline t
 
 ```text
 Agile-FFT-Project/
-├── fft/                          # Main FFT and audio-processing project
-│   ├── src/
-│   │   ├── main/
-│   │   │   ├── resources/        # Verilog microphone deserializer
-│   │   │   └── scala/
-│   │   │       ├── arithmetic/   # Arithmetic helpers
-│   │   │       ├── audioIO/      # Microphone, PCM and speaker interfaces
-│   │   │       ├── cosimulation/ # Software FFT reference models
-│   │   │       ├── dsp/          # DSP pipelines and processing control
-│   │   │       ├── fft/          # FFT, inverse FFT and DFT modules
-│   │   │       ├── filter/       # Frequency-domain filter
-│   │   │       ├── interfaces/   # Complex samples and streaming interfaces
-│   │   │       ├── timing/       # Sample-rate timing
-│   │   │       └── top/          # Audio and UART top-level modules
-│   │   └── test/scala/           # Component, integration and reference tests
-│   │       ├── arithmetic/
-│   │       ├── audioIO/
-│   │       ├── cosimulation/
-│   │       ├── fft/
-│   │       ├── filter/
-│   │       ├── top/
-│   │       └── util/             # Shared test helpers
-│   ├── co-simulation/            # Python reference and comparison scripts
-│   ├── vivado/
-│   │   ├── constraints/          # FPGA pin and timing constraints
-│   │   ├── scripts/              # Vivado build and programming scripts
-│   │   ├── config.mk
-│   │   └── Makefile
-│   ├── build.sbt                 # Scala and Chisel build configuration
-│   ├── Makefile
-│   ├── requirements.txt          # Python dependencies
-│   ├── uart-audio-processor.py   # UART audio processing utility
-│   └── uart-communicator.py      # UART communication utility
-├── Sprints/                      # Sprint and meeting notes
+├── .github/
+│   ├── actions/                 # Shared Python and hardware setup actions
+│   └── workflows/               # CI and regression workflows
+├── src/
+│   ├── main/
+│   │   ├── resources/           # Verilog PDM microphone deserializer
+│   │   └── scala/
+│   │       ├── arithmetic/      # Fixed-point division and linear interpolation
+│   │       ├── audioIO/         # Microphone, PCM conversion and PWM playback
+│   │       ├── buffer/          # Frame loading and storage
+│   │       ├── cosimulation/    # Scala software FFT reference models
+│   │       ├── dsp/             # FFT/filter/IFFT pipeline and DSP interfaces
+│   │       ├── fft/             # Sequential and combinational FFT/IFFT, and DFT
+│   │       ├── filter/          # Frequency-bin masking
+│   │       ├── interfaces/      # Complex samples and streaming interfaces
+│   │       ├── timing/          # Sample-rate tick generation
+│   │       └── top/             # Audio and UART top-level modules
+│   └── test/scala/
+│       ├── arithmetic/          # Arithmetic tests
+│       ├── audioIO/             # Capture and playback tests
+│       ├── buffer/              # Frame-transfer tests
+│       ├── cosimulation/        # Reference-model and generated-data checks
+│       ├── dsp/                 # DSP pipeline tests
+│       ├── fft/                 # Transform and streaming tests
+│       ├── filter/              # Frequency-mask tests
+│       ├── timing/              # Sample-rate timing tests
+│       ├── top/                 # Top-level integration and configuration tests
+│       └── util/                # Shared test helpers and reference utilities
+├── co-simulation/               # Python signal generation, FFT comparison and plots
+├── vivado/
+│   ├── constraints/             # Nexys A7 pin and timing constraints
+│   ├── scripts/                 # Build, simulation, reporting and programming Tcl
+│   ├── config.mk                # FPGA build configuration
+│   └── Makefile                 # Vivado flow targets
+├── Sprints/                     # Sprint plans and meeting notes
+├── lab4/                        # Separate lab build configuration
+├── project/build.properties     # sbt version
+├── build.sbt                    # Scala, Chisel and test dependencies
+├── Makefile                     # RTL generation, simulation and FPGA targets
+├── requirements.txt             # Python dependencies
+├── uart-audio-processor.py      # UART audio processing utility
+├── uart-communicator.py         # UART communication utility
 └── README.md
 ```
+
+Generated output directories (`generated/`, `target/`, `test_run_dir/` and
+`vivado/build/`) are omitted from the source tree above.
 
 # Build and Run (Prone to change)
 
