@@ -13,7 +13,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: fft
+        working-directory: .
 
     steps:
       - name: Checkout repository
