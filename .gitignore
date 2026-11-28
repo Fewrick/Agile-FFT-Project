@@ -1,9 +1,3 @@
-.vscode
-.metals
-labs/lab4/target/global-logging
-**/.idea/
-*.DS_Store
-
 *
 
 # Keep scala/chisel project files
