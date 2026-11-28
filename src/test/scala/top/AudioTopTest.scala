@@ -10,7 +10,8 @@ import _root_.util.FrequencyMaskReference.maskIndex
 import _root_.util.SignalTestUtils.wrapSigned
 
 // Test-only observations and idle inspection reuse the production RAM read ports.
-class ObservedAudioTop extends AudioTop(32, 16, 8, 12500, 128, bands = 16) {
+// Three short frames keep capture/playback simulation fast while exercising frame transitions.
+class ObservedAudioTop extends AudioTop(8, 4, 8, 12500, 24, bands = 16) {
   val debug = IO(new Bundle {
     val inspect = Input(Bool())
     val inspectAddr = Input(UInt(recordingAddrWidth.W))
