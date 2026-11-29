@@ -1,6 +1,5 @@
 ## Some code snippets taken from https://github.com/sebasabes2/processinator-bootloader/blob/main/bootloader.py
 
-import sys
 import time
 import serial
 import serial.tools.list_ports
@@ -31,12 +30,9 @@ if args.expected != None:
 def getPort():
   ports = list(filter(lambda x: "USB" in x.description, serial.tools.list_ports.comports()))
   if (len(ports) == 0):
-    print("unable to find derial port")
-    sys.exit(1)
+    raise NameError("unable to find derial port")
   if (len(ports) != 1):
-    print("found multiple serial ports:\n" + '\n'.join(map(lambda x: x.device, ports)))
-    sys.exit(1)
-  print(f"found serial port: {ports[0].device}")
+    raise NameError("found multiple serial ports:\n" + '\n'.join(map(lambda x: x.device, ports)))
   return ports[0].device
 
 port = args.p__serial_port
@@ -53,8 +49,7 @@ def readByte():
   waits = 0
   while ser.inWaiting() == 0:
     if waits == 100:
-      print("Uart timed out")
-      sys.exit(1)
+      raise NameError("Uart timed out")
     time.sleep(0.01)
     waits = waits + 1
   return ser.read()[0]
@@ -70,12 +65,10 @@ ser.close()
 # compare with expected
 if args.expected != None:
   if len(expectbuffer) != len(readbuffer):
-    print(f"received {len(readbuffer)} bytes. expected {len(expectbuffer)} bytes")
-    sys.exit(1)
+    raise NameError(f"received {len(readbuffer)} bytes. expected {len(expectbuffer)} bytes")
   for i in range(len(expectbuffer)):
     if readbuffer[i] != expectbuffer[i]:
-      print(f"unexpected byte number {i + 1}. received {readbuffer[i]}. expected {expectbuffer[i]}")
-      sys.exit(1)
+      raise NameError(f"unexpected byte number {i + 1}. received {readbuffer[i]}. expected {expectbuffer[i]}")
 
 # write output hex file
 if args.output != None:

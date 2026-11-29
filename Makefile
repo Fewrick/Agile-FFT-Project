@@ -112,6 +112,18 @@ fpga-flash-windows:
 	$(MAKE) -C vivado flash-windows TOP="$(TOP)"
 
 # ============================================================
+# Test co-simulation on board
+# ============================================================
+
+# .SILENT: $(wildcard co-simulation/generated_hex/1024/*.test)
+.PHONY: test-all-board $(wildcard co-simulation/generated_hex/1024/*.test)
+
+co-simulation/generated_hex/1024/%.test: co-simulation/generated_hex/1024/%.hex co-simulation/generated_hex/1024/reference/bands16_maskffff_conjugate_saturate/%.hex
+	$(PYTHON) uart-communicator.py -i $< -x $(word 2,$^)
+
+test-generated-hex-board: $(subst .hex,.test,$(wildcard co-simulation/generated_hex/1024/*.hex))
+
+# ============================================================
 # Cleanup
 # ============================================================
 
