@@ -4,7 +4,7 @@
 
 PYTHON ?= python
 SBT ?= sbt
-SBT_ARGS ?= -Dsamples=$(SAMPLES) -DoverlapSamples=$(OVERLAP_SAMPLES) -Dwidth=$(WIDTH) -DsampleRate=$(SAMPLE_RATE) -DclkFreq=$(CLK_FREQ) -Dbaud=$(BAUD) $(if $(RECORDING_SAMPLES),-DrecordingSamples=$(RECORDING_SAMPLES))
+SBT_ARGS ?= -Dsamples=$(SAMPLES) -DoverlapSamples=$(OVERLAP_SAMPLES) -Dwidth=$(WIDTH) -DsampleRate=$(SAMPLE_RATE) -DclkFreq=$(CLK_FREQ) -Dbaud=$(BAUD) -Ddsp=$(DSP) $(if $(RECORDING_SAMPLES),-DrecordingSamples=$(RECORDING_SAMPLES))
 
 WAVEFORM ?= sine
 PHASE ?= 0
@@ -15,6 +15,7 @@ WIDTH ?= 8
 SAMPLE_RATE ?= 12500
 CLK_FREQ ?= 100000000
 BAUD ?= 1000000
+DSP ?= FFTDsp
 # Empty delegates frame-rounded one-second default to Scala elaboration.
 RECORDING_SAMPLES ?=
 CYCLES ?= 2

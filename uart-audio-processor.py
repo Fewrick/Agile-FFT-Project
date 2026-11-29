@@ -3,6 +3,7 @@ import audiofile
 import serial
 import serial.tools.list_ports
 import time
+import sys
 import numpy as np
 
 parser = argparse.ArgumentParser()
@@ -39,7 +40,7 @@ if port == None:
   port = getPort()
 
 # open serial connection
-ser = serial.Serial(port, 115200, timeout=3)
+ser = serial.Serial(port, 1000000, timeout=3)
 
 # process signal
 def writeWindow(ser, window):

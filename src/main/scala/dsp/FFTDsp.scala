@@ -16,8 +16,6 @@ class FFTDsp(override val inputDataWidth: Int, override val samples: Int, overri
     require(samples >= 2 && isPow2(samples))
     require(overlapSamples == 0 || (overlapSamples >= 2 && isPow2(overlapSamples) && overlapSamples <= samples / 2))
 
-    val firstFrame = IO(Input(Bool()))
-
     val fftWidth = inputDataWidth + log2Ceil(samples)
 
     // Processing modules
@@ -147,7 +145,7 @@ class FFTDsp(override val inputDataWidth: Int, override val samples: Int, overri
 
         // Tail management remains tied to IFFT transfers.
 
-        when(io.start && !busy && firstFrame) {
+        when(io.start && !busy && io.firstFrame) {
             hasTail := false.B
         }
 

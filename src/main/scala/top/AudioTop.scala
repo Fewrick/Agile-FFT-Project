@@ -74,7 +74,7 @@ class AudioTop(val samples: Int, val overlapSamples: Int, val width: Int, val sa
   val frameStart = RegInit(0.U(recordingAddrWidth.W))
   val lastFrameStart = ((frames - 1) * hopSamples).U(recordingAddrWidth.W)
   // Reset the retained IFFT tail on every new processing pass.
-  dsp.firstFrame := frameStart === 0.U
+  dsp.io.firstFrame := frameStart === 0.U
 
   // Microphone
   mic.io.micEn := true.B

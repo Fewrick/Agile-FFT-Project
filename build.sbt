@@ -8,7 +8,7 @@ scalacOptions ++= Seq(
 Test / parallelExecution := false
 
 // Forward JVM system properties to forked processes
-val forwardedProperties = Seq("samples", "overlapSamples", "width", "sampleRate", "recordingSamples", "clkFreq", "baud")
+val forwardedProperties = Seq("samples", "overlapSamples", "width", "sampleRate", "recordingSamples", "clkFreq", "baud", "dsp")
 
 def forwardedJavaOptions: Seq[String] =
   forwardedProperties.flatMap { key =>

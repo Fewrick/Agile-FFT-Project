@@ -44,7 +44,7 @@ if port == None:
   port = getPort()
 
 # open serial connection
-ser = serial.Serial(port, 115200, timeout=3)
+ser = serial.Serial(port, 1000000, timeout=3)
 
 # write buffer
 ser.write(writebuffer)

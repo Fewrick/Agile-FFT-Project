@@ -3,17 +3,21 @@ package top
 import chisel3._
 import chisel3.util._
 import chisel.lib.uart._
-import dsp.EmptyDsp
+import dsp.{FFTDsp, FFTOnly, EmptyDsp}
 
-class UartTop(val freq : Int, val baud : Int, val samples : Int, val width : Int = 8) extends Module {
+class UartTop(val freq : Int, val baud : Int, val samples : Int, val width: Int, val bands: Int, val dsp: String) extends Module {
   val io = IO(new Bundle {
     val rx = Input(Bool())
     val tx = Output(Bool())
-    val mask = Input(UInt(16.W))
+    val mask = Input(UInt(bands.W))
   })
 
+  require(samples >= 2 && isPow2(samples))
+  require(width == 8, "UART supports eight-bit samples only")
+  require(dsp == "FFTDsp" || dsp == "FFTOnly" || dsp == "EmptyDsp", "dsp must be one of: FFTDsp, FFTOnly, EmptyDsp")
+
   // Debug print for the parameters
-  println(s"UartTop: freq = $freq, baud = $baud, samples = $samples, width = $width")
+  println(s"UartTop: freq = $freq, baud = $baud, samples = $samples, width = $width, bands = $bands, dsp = $dsp")
 
   val tx = Module(new Tx(freq, baud))
   io.tx := tx.io.txd
@@ -24,7 +28,11 @@ class UartTop(val freq : Int, val baud : Int, val samples : Int, val width : Int
   rx.io.rxd := io.rx
   rx.io.channel.ready := false.B
 
-  val dspTop = Module(new EmptyDsp(width, samples))
+  val dspTop = dsp match {
+    case "FFTDsp" => Module(new FFTDsp(width, samples, bands))
+    case "FFTOnly" => Module(new FFTOnly(width, samples))
+    case _ => Module(new EmptyDsp(width, samples))
+  }
   dspTop.io.writeData := DontCare
   dspTop.io.writeAddr := DontCare
   dspTop.io.writeEn := false.B
@@ -32,6 +40,7 @@ class UartTop(val freq : Int, val baud : Int, val samples : Int, val width : Int
   dspTop.io.readAddr := DontCare
   dspTop.io.readEn := DontCare
   dspTop.io.mask := io.mask
+  dspTop.io.firstFrame := false.B
 
   object State extends ChiselEnum {
     val write, run, read = Value
@@ -83,5 +92,7 @@ object UartTop extends App {
   val width = sys.props.get("width").map(_.toInt).getOrElse(8)
   val clkFreq = sys.props.get("clkFreq").map(_.toInt).getOrElse(100000000)
   val baud = sys.props.get("baud").map(_.toInt).getOrElse(1000000)
-  emitVerilog(new UartTop(clkFreq, baud, samples, width), Array("--target-dir", "generated"))
+  val bands = sys.props.get("bands").map(_.toInt).getOrElse(16)
+  val dsp = sys.props.get("dsp").getOrElse("FFTDsp")
+  emitVerilog(new UartTop(clkFreq, baud, samples, width, bands, dsp), Array("--target-dir", "generated"))
 }

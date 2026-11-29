@@ -24,6 +24,7 @@ abstract class DspTop[T <: Data](val inputDataWidth : Int, val samples : Int, ou
     val start = Input(Bool())
     val busy = Output(Bool())
     val done = Output(Bool())
+    val firstFrame = Input(Bool())
 
     // Output Memory
     val readData = Output(outputGen)
