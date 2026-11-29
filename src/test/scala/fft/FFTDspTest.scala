@@ -33,7 +33,7 @@ class FFTDspCompareHarness(val samples: Int, val overlap: Int) extends Module {
 
     for (dsp <- Seq(plain, blended)) {
         dsp.io.start := io.start
-        dsp.firstFrame := io.firstFrame
+        dsp.io.firstFrame := io.firstFrame
         dsp.io.mask := io.mask
         dsp.io.writeEn := io.writeEn
         dsp.io.writeAddr := io.writeAddr
