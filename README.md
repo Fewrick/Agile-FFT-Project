@@ -222,7 +222,7 @@ This reduction from 160 PDM bits to one PCM sample is called *decimation*. With 
 ### FFT 
 
 #### Sequential Radix-2 Architecture
-*Explain how the radix-2 works as well. Maybe this should go in its own section*
+We are using fixed-point integer arithmetic to represent fractions as whole integers, scaled to a fixed radix of 2. This is useful for hardware with limited memory and compute as it avoids expensive floating-point units (FPU) and constant step spacing.
 
 #### Butterfly operations
 The butterfly operation is the basic calculation used in the Radix-2 FFT and IFFT. A single operation combines two complex values and produces two new values. For two complex inputs **A** and **B**, a butterfly first multiplies **B** by a complex coefficient called the *twiddle factor* **W**. It then adds and subtracts the result.
@@ -237,20 +237,25 @@ The angle depends on the butterfly's position and the current stage. The Forward
 
 #### Sample Widths and Bit Growth
 
-#### Twiddle Coefficients and Division by 127
+#### Twiddle Factors and Division by 127
+Twiddle factors are complex roots-of-unity constants used in Fast Fourier Transform (FFT) algorithms to adjust phase when combining smaller transforms into larger ones. Our Twiddle factors are precomputed to save on hardware.
+1. cos/sin are quantized to [-127, 127] using Math.round.
+2. Complex multiplication is rescaled by dividing by 127.
 
 #### Rounding, Truncation and Overflow
+When dividing by 127, results are truncated towards 0. 
 
 ### Frequency-Domain Filter
+We apply a simple bandpass filter between FFT and IFFT, as more of a proof-of-concept. The filter could be made more complex depending on user need.
 
 ### Inverse FFT
 The **Inverse Fast Fourier Transform (IFFT)** combines these frequency components to reconstruct a sequence of time-domain samples. This produces a modified version of the original sound, reflecting the frequencies retained or removed by the frequency-domain filter. 
 
 The audio pipeline uses the `IFFTSeq` module, which receives one complex frequency valie at a time. Each value has a real and an imaginary component (Maybe leave out this, because it would be described earlier), both of which are used in the calculation. The module collects a complete block of values before processing it. This block size is configurable and must be a power of 2. 
 
-`IFFTSeq` uses the same sequential radix-2 core (explain in FFT or its own section) as the forward FFT, configured to perform the inverse transform. The core stores incoming values in bit-reversed order and processes them through a series of butterfly operations. Calculations are spread over multiple clock cycles, with intermediate results stored in memory. The inverse transform uses coefficients with the opposite sine sign to the forward transform and divides results by two at each stage to normalize the output. For a transform of *N* samples, there are Log2(N) stages, so the combined effect is a division by *N*. 
+`IFFTSeq` uses the same sequential radix-2 core as the forward FFT, configured to perform the inverse transform. The core stores incoming values in bit-reversed order and processes them through a series of butterfly operations. Calculations are spread over multiple clock cycles, with intermediate results stored in memory. The inverse transform uses coefficients with the opposite sine sign to the forward transform and divides results by two at each stage to normalize the output. For a transform of *N* samples, there are Log2(N) stages, so the combined effect is a division by *N*. 
 
-The hardware performs these calculations using signed integers rather than floating-points. The sine and cosine coefficients are scaled by 127 and rounded to  integers, and after the multiplication steps, the result is divided by 127 to scale down again. Intermediate values are stored in memory between stages, and divisions truncate toward zero. Therefore the hardware implementation produces a result which is an approximation of the mathematical inverse FFT. 
+The hardware performs these calculations using signed integers rather than floating-points. The sine and cosine coefficients are scaled by 127 and rounded to integers, and after the multiplication steps, the result is divided by 127 to scale down again. Intermediate values are stored in memory between stages, and divisions truncate toward zero. Therefore the hardware implementation produces a result which is an approximation of the mathematical inverse FFT. 
 
 Once processing is complete, the reconstructed samples are sent out in their original time order using a ready/valid interface. In the audio pipeline, only the real part of each output is stored for the playback. Because the arithmetic uses finite-width integers, rounding and truncation will introduce small differences in the audio returned by the IFFT compared to the original audio sample.
 
@@ -262,7 +267,7 @@ Once processing is complete, the reconstructed samples are sent out in their ori
 
 #### First and Final Frame Handling
 
-### Output Buffer and Speak Interface
+### Output Buffer and Speaker Interface
 
 ### Top-Level Audio Controller
 
@@ -303,12 +308,16 @@ The sequential transform uses two memory banks to supply the two values needed f
 ### Recording Buffer and Frame-Transfer Tests
 
 ### Microphone and PCM Conversion Tests
+The microphone was tested on the board by playing an audio sample. Other than that, we also have a few tests to ensure that it captures input while enabled.
 
 ### Speaker Playback and Sample-Timing Tests
+In addition to carrying out listening tests where we actually outputted audio, we also have a simulated test that ensures the the PWM output changes with different inputs.
 
 ### Top-Level Integration and Configuration Tests
+Our test suite also includes tests for Uart, for testing input and output files instead of live audio, confirmation of desired behavior for when audio configurations are wrong, amnd tests for our top level audio module.
 
 ### Co-Simulation and Reference Models
+Software-only implementations of FFT and IFFT were created to serve as reference models and to assist with testing. Multiple versions were made including one that utilized floating point values and another that used the same Radix-2 infrastructure that our implementation uses. We also created a tool to generate test inputs and included a test for said tool.
 
 ### Continuous Integration
 

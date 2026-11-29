@@ -79,7 +79,9 @@ class UartTop(val freq : Int, val baud : Int, val samples : Int, val width : Int
 }
 
 object UartTop extends App {
-  val samples = sys.props.get("samples").map(_.toInt).getOrElse(32)
+  val samples = sys.props.get("samples").map(_.toInt).getOrElse(1024)
   val width = sys.props.get("width").map(_.toInt).getOrElse(8)
-  emitVerilog(new UartTop(100000000, 1000000, samples, width), Array("--target-dir", "generated"))
+  val clkFreq = sys.props.get("clkFreq").map(_.toInt).getOrElse(100000000)
+  val baud = sys.props.get("baud").map(_.toInt).getOrElse(1000000)
+  emitVerilog(new UartTop(clkFreq, baud, samples, width), Array("--target-dir", "generated"))
 }
