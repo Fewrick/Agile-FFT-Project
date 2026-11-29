@@ -588,9 +588,17 @@ Both the real and imaginary components are compared against the expected output.
 
 ### Co-Simulation and Reference Models
 
-The repository includes floating-point and fixed-point software FFT models, generated waveform inputs and comparison tests. Exact comparison is used where the reference matches RTL arithmetic and width semantics. Tolerance-based comparisons are appropriate when measuring the approximation to an ideal transform or the original input signal.
+The repository includes floating-point and fixed-point software FFT models, generated waveform inputs and comparison tests. Exact comparison is used where the reference matches RTL arithmetic and width semantics, while tolerance-based comparisons are used to evaluate deviations from the mathematical transform or original input signal.
 
-A passing fixed-point reference comparison is not, by itself, a measure of perceptual audio quality. Full-size reconstruction tests and captured-audio comparisons remain useful additions.
+The [`generate_hex.py`](co-simulation/generate_hex.py) target generates input waveforms and corresponding reference HEX files using [`GenerateHexReference.scala`](src/main/scala/cosimulation/GenerateHexReference.scala). The expected outputs are calculated using the existing fixed-point Scala FFT and IFFT software models, including frequency masking and output-width handling, without executing the Chisel hardware.
+
+```bash
+make generate-hex SAMPLES=1024
+```
+
+The generated reference files can be supplied to `uart-communicator.py` using the `-x` argument, enabling bit-exact verification of the physical FPGA against the software reference when the configurations match.
+
+A passing fixed-point reference comparison verifies numerical agreement with the hardware model but does not, by itself, establish perceptual audio quality. Full-size reconstruction tests and captured-audio comparisons remain useful additions.
 
 ### Continuous Integration
 
