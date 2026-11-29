@@ -116,7 +116,7 @@ fpga-flash-windows:
 # ============================================================
 
 # .SILENT: $(wildcard co-simulation/generated_hex/1024/*.test)
-.PHONY: test-all-board $(wildcard co-simulation/generated_hex/1024/*.test)
+.PHONY: test-generated-hex-board $(wildcard co-simulation/generated_hex/1024/*.test)
 
 co-simulation/generated_hex/1024/%.test: co-simulation/generated_hex/1024/%.hex co-simulation/generated_hex/1024/reference/bands16_maskffff_conjugate_saturate/%.hex
 	$(PYTHON) uart-communicator.py -i $< -x $(word 2,$^)

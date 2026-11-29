@@ -226,11 +226,11 @@ Change the filter switches and request processing again. Each processing pass re
 
 ## Using the Board (UartTop)
 
-### With `uart-audio-processor.py`
+### With [`uart-audio-processor.py`](uart-audio-processor.py)
 
 This usage requires the board to be synthesized with `TOP=UartTop`, `DSP=FFTDsp` and `SAMPLES=1024`. 
 
-The utility python program `uart-audio-processor.py` can be used to process external audio files stored on a PC by transmitting the audio to the board and receiving the processed audio. The usage of the program is:
+The utility python program [`uart-audio-processor.py`](uart-audio-processor.py) can be used to process external audio files stored on a PC by transmitting the audio to the board and receiving the processed audio. The usage of the program is:
 
 | Argument         | Required | Description                                                                      |
 | ---------------- | -------- | -------------------------------------------------------------------------------- |
@@ -246,11 +246,11 @@ python3 uart-audio-processor.py -i sample-input.mp3 -o sample-output.mp3
 
 During processing, the board will use its switches to control the bands of the band pass filter as described in [Using the Board (AudioTop)](#using-the-board-audiotop). 
 
-### With `uart-communicator.py`
+### With [`uart-communicator.py`](uart-communicator.py)
 
 This usage requires the board to be synthesized with `TOP=UartTop` and any `DSP` and `SAMPLES` combination desired.
 
-The utility python program `uart-communicator.py` can be used to process raw data by transmitting it to the board and receiving processed data depending on `DSP` synthesized on the board. The intention of this utility program is to test the functionality of the different elements of the `DSP` on physical hardware. The usage of the program is:
+The utility python program [`uart-communicator.py`](uart-communicator.py) can be used to process raw data by transmitting it to the board and receiving processed data depending on `DSP` synthesized on the board. The intention of this utility program is to test the functionality of the different elements of the `DSP` on physical hardware. The usage of the program is:
 
 | Argument         | Required | Description                                                                      |
 | ---------------- | -------- | -------------------------------------------------------------------------------- |
@@ -593,10 +593,20 @@ The repository includes floating-point and fixed-point software FFT models, gene
 The [`generate_hex.py`](co-simulation/generate_hex.py) target generates input waveforms and corresponding reference HEX files using [`GenerateHexReference.scala`](src/main/scala/cosimulation/GenerateHexReference.scala). The expected outputs are calculated using the existing fixed-point Scala FFT and IFFT software models, including frequency masking and output-width handling, without executing the Chisel hardware.
 
 ```bash
-make generate-hex SAMPLES=1024
+make generate-hex-all SAMPLES=1024
 ```
 
-The generated reference files can be supplied to `uart-communicator.py` using the `-x` argument, enabling bit-exact verification of the physical FPGA against the software reference when the configurations match.
+The generated reference files can be supplied to [`uart-communicator.py`](uart-communicator.py) using the `-x` argument, enabling bit-exact verification of the physical FPGA against the software reference when the configurations match. For example:
+
+```bash
+python3 uart-communicator.py -i co-simulation/generated_hex/1024/sine.hex -x co-simulation/generated_hex/1024/reference/bands16_maskffff_conjugate_saturate/sine.hex
+```
+
+To quickly test all HEX file test vectors on the physical FPGA run:
+
+```bash
+make test-generated-hex-board
+```
 
 A passing fixed-point reference comparison verifies numerical agreement with the hardware model but does not, by itself, establish perceptual audio quality. Full-size reconstruction tests and captured-audio comparisons remain useful additions.
 
