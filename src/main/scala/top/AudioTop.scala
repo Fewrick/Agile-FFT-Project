@@ -265,8 +265,8 @@ class AudioTop(val samples: Int, val overlapSamples: Int, val width: Int, val sa
 }
 
 object AudioTop extends App {
-  val samples = sys.props.get("samples").map(_.toInt).getOrElse(32)
-  val overlapSamples = sys.props.get("overlapSamples").map(_.toInt).getOrElse(samples/2)
+  val samples = sys.props.get("samples").map(_.toInt).getOrElse(1024)
+  val overlapSamples = sys.props.get("overlapSamples").map(_.toInt).getOrElse(0)
   val width = sys.props.get("width").map(_.toInt).getOrElse(8)
   val sampleRate = sys.props.get("sampleRate").map(_.toInt).getOrElse(12500)
   val recordingSamples = sys.props.get("recordingSamples").map(_.toInt).getOrElse(((sampleRate + samples - 1) / samples) * samples)
