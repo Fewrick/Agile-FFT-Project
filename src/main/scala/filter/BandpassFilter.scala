@@ -26,10 +26,12 @@ class BandpassFilter(val inputWidth : Int, val samples : Int, val bands : Int) e
         return cutoffs.length - 1
     }
 
-    val halfIdxList = (0 until halfSize).toList.map(bin => find(bin))
     // Due to the mirroring of the FFT output, input iindex 0 and input index samples-1 should 
     // map to the same switch, so should input index 1 and input index samples-2, etc.
-    val idxList = List.concat(halfIdxList, halfIdxList.reverse)
+    val idxList = (0 until samples).map { bin =>
+        val mirroredBin = math.min(bin, samples - bin)
+        find(mirroredBin)
+    }
     // Make one "lookup table" array for the scaled indices using the Scala "idxList" and converting from
     // Scala int to Chisel UInt, such that the input index is the array index and the value is the 
     // corresponding scaled index

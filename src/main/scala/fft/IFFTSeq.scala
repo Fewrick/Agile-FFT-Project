@@ -16,10 +16,16 @@ class IFFTSeq(val outputWidth: Int, val samples: Int) extends Module {
         val out = new DSPIO(new ComplexSample(outputWidth))
     })
 
+    def saturate(value: SInt): SInt = {
+        val max = ((BigInt(1) << (outputWidth - 1)) - 1).S(outputWidth.W)
+        val min = (-(BigInt(1) << (outputWidth - 1))).S(outputWidth.W)
+        Mux(value > max, max, Mux(value < min, min, value(outputWidth - 1, 0).asSInt))
+    }
+
     val core = Module(new Radix2Seq(outputWidth, samples, inverse = true))
     core.io.in <> io.in
-    io.out.data.re := core.io.out.data.re(outputWidth - 1, 0).asSInt
-    io.out.data.im := core.io.out.data.im(outputWidth - 1, 0).asSInt
+    io.out.data.re := saturate(core.io.out.data.re)
+    io.out.data.im := saturate(core.io.out.data.im)
     io.out.valid := core.io.out.valid
     core.io.out.ready := io.out.ready
 }
