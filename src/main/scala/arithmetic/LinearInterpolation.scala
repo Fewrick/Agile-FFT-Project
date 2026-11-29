@@ -51,7 +51,19 @@ class LinearInterpolation(val dataWidth: Int, val samples: Int, val overlapSampl
 
     // Sum the partial products using an adder tree:
     // weighted = i*(b - a)
-    val weighted = terms.reduce(_ +& _)
+    def balancedSum(values: Seq[SInt]): SInt = {
+        if (values.size == 1) {
+            values.head
+        } else {
+            balancedSum(values.grouped(2).map {
+                case Seq(a, b) => a +& b
+                case Seq(a)    => a
+            }.toSeq
+            )
+        }
+    }
+
+    val weighted = balancedSum(terms)
 
     // Normalize by O = 2^K using an arithmetic right shift
     // and add the previous frame sample:
