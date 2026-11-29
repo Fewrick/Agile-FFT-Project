@@ -226,6 +226,39 @@ Change the filter switches and request processing again. Each processing pass re
 
 ## Using the Board (UartTop)
 
+### With `uart-audio-processor.py`
+
+This usage requires the board to be synthesized with `TOP=UartTop`, `DSP=FFTDsp` and `SAMPLES=1024`. 
+
+The utility python program `uart-audio-processor.py` can be used to process external audio files stored on a PC by transmitting the audio to the board and receiving the processed audio.
+
+| Argument         | Required | Description                                                                      |
+| ---------------- | -------- | -------------------------------------------------------------------------------- |
+| -i/-input        | Yes      | The path of the input .mp3 file to be processed                                  |
+| -o/-output       | Yes      | The path of the output .mp3 file to store the processed data                     |
+| -p/--serial-port | No       | The serial port to be used. If not provided, the program will find a serial port |
+
+Example usage where `sample-input.mp3` is an existing .mp3 file:
+
+```bash
+python3 uart-audio-processor.py -i sample-input.mp3 -o sample-output.mp3
+```
+
+During processing, the board will use its switches to control the bands of the band pass filter as described in [Using the Board (AudioTop)](#using-the-board-audiotop). 
+
+### With `uart-communicator.py`
+
+This usage requires the board to be synthesized with `TOP=UartTop` and any `DSP` and `SAMPLES` combination desired.
+
+The utility python program `uart-communicator.py` can be used to process raw data by transmitting it to the board and receiving
+
+| Argument         | Required | Description                                                                      |
+| ---------------- | -------- | -------------------------------------------------------------------------------- |
+| -i/-input        | Yes      | The path of the input .hex file                                                  |
+| -o/-output       | No       | The path of the output .hex file                                                 |
+| -x/-expected     | No       | The path of a .hex file containing expected values                               |
+| -p/--serial-port | No       | The serial port to be used. If not provided, the program will find a serial port |
+
 TODO: write this (Sebastian is working on it)
 
 ## Project Structure
