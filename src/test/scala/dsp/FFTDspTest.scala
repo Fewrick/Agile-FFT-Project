@@ -60,7 +60,7 @@ class FFTDspTest extends AnyFlatSpec with ChiselScalatestTester with Matchers {
         dut.io.writeAddr.poke(0.U)
         dut.io.writeData.poke(0.S)
         dut.io.mask.poke(0.U)
-        dut.firstFrame.poke(true.B)
+        dut.io.firstFrame.poke(true.B)
         dut.clock.step()
 
         val rng = new Random(123)
@@ -84,7 +84,7 @@ class FFTDspTest extends AnyFlatSpec with ChiselScalatestTester with Matchers {
             dut.clock.step()
           }
           dut.io.writeEn.poke(false.B)
-          dut.firstFrame.poke(first.B)
+          dut.io.firstFrame.poke(first.B)
           dut.io.mask.poke(mask.U)
           dut.io.start.poke(true.B)
           dut.clock.step()
@@ -117,7 +117,7 @@ class FFTDspTest extends AnyFlatSpec with ChiselScalatestTester with Matchers {
       .withAnnotations(Seq(VerilatorBackendAnnotation)) { dut =>
 
       // Initialize inputs
-      dut.firstFrame.poke(true.B)
+      dut.io.firstFrame.poke(true.B)
       dut.io.writeEn.poke(false.B)
       dut.io.writeAddr.poke(0.U)
       dut.io.writeData.poke(0.S)

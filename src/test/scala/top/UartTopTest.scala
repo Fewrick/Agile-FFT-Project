@@ -9,7 +9,9 @@ class UartTopTest extends AnyFlatSpec with ChiselScalatestTester {
     val freq = 10
     val baud = 1
     val samples = 32
-    test(new UartTop(freq, baud, samples)) { dut =>
+    val width = 8
+    val bands = 16
+    test(new UartTop(freq, baud, samples, width, bands)) { dut =>
       // setup
       dut.io.rx.poke(true.B)
       dut.clock.setTimeout(10000)
