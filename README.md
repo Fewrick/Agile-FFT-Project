@@ -69,7 +69,7 @@ The system captures PCM samples into recording memory, processes overlapping or 
 
 - **Java 17** and **sbt** to compile the Chisel design and generate Verilog.
 - **GNU Make** to use the project build targets.
-- **Python 3** with the packages in `requirements.txt` for waveform generation and co-simulation.
+- **Python 3** with the packages in [`requirements.txt`](requirements.txt) for waveform generation and co-simulation.
 - **Verilator** and a C++ compiler for tests that use native simulation. CI uses Verilator 5.044 and Clang.
 - **AMD Vivado** on the command line and a **Nexys A7-100T** board for FPGA builds and programming. Vivado is not required for Scala compilation or Verilog generation.
 
@@ -99,7 +99,7 @@ Generated files are written to `generated/`. The defaults are `TOP=AudioTop`,  1
 make rtl TOP=UartTop SAMPLES=64 WIDTH=8
 ```
 
-`SAMPLES` must be a power of two and at least 2. `AudioTop` itself requires `WIDTH=8`, independently of the FPGA constraints.
+`SAMPLES` must be a power of two and at least 2. [`AudioTop`](src/main/scala/top/AudioTop.scala) itself requires `WIDTH=8`, independently of the FPGA constraints.
 
 If `OVERLAP_SAMPLES=SAMPLES/2` is specified, AudioTop will use 50% frame overlap.
 Frames advance by `SAMPLES - OVERLAP_SAMPLES`; the blended head of each frame
@@ -114,7 +114,7 @@ make rtl TOP=AudioTop SAMPLES=1024 OVERLAP_SAMPLES=512
 make rtl TOP=AudioTop SAMPLES=1024 OVERLAP_SAMPLES=0
 ```
 
-The default Makefile top is `AudioTop`. To use the UART instead of the microphone and the speaker, specify `TOP=UartTop`. This instantiates an `FFTDsp` as its dsp core. This consists of the FFT/filter/IFFT pipeline. If only an FFT is wanted, specify `TOP=FFTOnly`. If no dsp core is wanted, specify `TOP=EmptyDsp`. In the last case, the output values will match the input values exactly. Examples of this are:
+The default [`Makefile`](Makefile) top is [`AudioTop`](src/main/scala/top/AudioTop.scala). To use the UART instead of the microphone and the speaker, specify `TOP=UartTop`. This instantiates an [`FFTDsp`](src/main/scala/dsp/FFTDsp.scala) as its dsp core. This consists of the FFT/filter/IFFT pipeline. If only an FFT is wanted, specify `DSP=FFTOnly`. If no dsp core is wanted, specify `DSP=EmptyDsp`. In the last case, the output values will match the input values exactly. Examples of this are:
 
 ```bash
 make rtl TOP=UartTop SAMPLES=1024 DSP=FFTDsp
@@ -123,16 +123,16 @@ make rtl TOP=UartTop SAMPLES=32 DSP=FFTOnly
 
 ### Configuration Parameters
 
-| Parameter              | Default                  | Requirements                                                           |
-| ---------------------- | ------------------------ | ---------------------------------------------------------------------- |
-| `SAMPLES`              | 1024                     | Power of two, at least 2                                               |
-| `OVERLAP_SAMPLES`      | 0                        | Zero or a power of two between 2 and `SAMPLES/2`                       |
-| `WIDTH`                | 8                        | AudioTop requires 8 bits                                               |
-| `SAMPLE_RATE`          | 12500                    | Fixed for AudioTop                                                     |
-| `CLK_FREQ`             | 100000000                | Fixed for AudioTop                                                     |
-| `RECORDING_SAMPLES`    | Approximately one second | At least `SAMPLES` and divisible by `SAMPLES`                          |
-| `TOP`                  | `AudioTop`               | Use `UartTop` for UART instead of microphone/speaker                   |
-| `DSP`                  | `FFTDsp`                 | Only applicable for `TOP=UartTop`. Alternatives: `FFTOnly`, `EmptyDsp` |
+| Parameter              | Default                                         | Requirements                                                                                                                                    |
+| ---------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SAMPLES`              | 1024                                            | Power of two, at least 2                                                                                                                        |
+| `OVERLAP_SAMPLES`      | 0                                               | Zero or a power of two between 2 and `SAMPLES/2`                                                                                                |
+| `WIDTH`                | 8                                               | AudioTop requires 8 bits                                                                                                                        |
+| `SAMPLE_RATE`          | 12500                                           | Fixed for AudioTop                                                                                                                              |
+| `CLK_FREQ`             | 100000000                                       | Fixed for AudioTop                                                                                                                              |
+| `RECORDING_SAMPLES`    | Approximately one second                        | At least `SAMPLES` and divisible by `SAMPLES`                                                                                                   |
+| `TOP`                  | [`AudioTop`](src/main/scala/top/AudioTop.scala) | Use [`UartTop`](src/main/scala/top/UartTop.scala) for UART instead of microphone/speaker                                                        |
+| `DSP`                  | [`FFTDsp`](src/main/scala/dsp/FFTDsp.scala)     | Only applicable for `TOP=UartTop`. Alternatives: [`FFTOnly`](src/main/scala/dsp/FFTOnly.scala), [`EmptyDsp`](src/main/scala/dsp/EmptyDsp.scala) |
 
 If `RECORDING_SAMPLES` is not specified, the recording length is calculated as
 
@@ -166,7 +166,7 @@ The bitstream is written to `vivado/build/fft.bit`. Connect the board and progra
 make fpga-flash
 ```
 
-This programming target uses Vivado’s hardware server. Ensure the board is connected and the server is available. See [Using the Board](#using-the-board) for the physical controls and filter switches.
+This programming target uses Vivado’s hardware server. Ensure the board is connected and the server is available. See [Using the Board (AudioTop)](#using-the-board-audiotop) for the physical controls and filter switches.
 
 ### Run the tests and co-simulation
 
@@ -198,7 +198,7 @@ The controller accepts three independent button requests:
 | `output`      | Right (BTNR)    | Play the current recording     |
 | `reset`       | Center (BTNC)   | Reset the system               |
 
-Switch `SW[i]` controls bit `i` of the frequency mask. A value of 1 passes the associated bins; a value of 0 suppresses them. Set all 16 switches high for all-pass processing, or all low to suppress every bin. The mask is latched when processing starts. The physical pin assignments are defined in `Nexys-A7-100T-AudioTop.xdc`.
+Switch `SW[i]` controls bit `i` of the frequency mask. A value of 1 passes the associated bins; a value of 0 suppresses them. Set all 16 switches high for all-pass processing, or all low to suppress every bin. The mask is latched when processing starts. The physical pin assignments are defined in [`Nexys-A7-100T-AudioTop.xdc`](vivado/constraints/AudioTop/Nexys-A7-100T-AudioTop.xdc).
 
 ### Status LEDs
 
@@ -226,11 +226,11 @@ Change the filter switches and request processing again. Each processing pass re
 
 ## Using the Board (UartTop)
 
-### With `uart-audio-processor.py`
+### With [`uart-audio-processor.py`](uart-audio-processor.py)
 
 This usage requires the board to be synthesized with `TOP=UartTop`, `DSP=FFTDsp` and `SAMPLES=1024`. 
 
-The utility python program `uart-audio-processor.py` can be used to process external audio files stored on a PC by transmitting the audio to the board and receiving the processed audio. The usage of the program is:
+The utility python program [`uart-audio-processor.py`](uart-audio-processor.py) can be used to process external audio files stored on a PC by transmitting the audio to the board and receiving the processed audio. The usage of the program is:
 
 | Argument         | Required | Description                                                                      |
 | ---------------- | -------- | -------------------------------------------------------------------------------- |
@@ -246,11 +246,11 @@ python3 uart-audio-processor.py -i sample-input.mp3 -o sample-output.mp3
 
 During processing, the board will use its switches to control the bands of the band pass filter as described in [Using the Board (AudioTop)](#using-the-board-audiotop). 
 
-### With `uart-communicator.py`
+### With [`uart-communicator.py`](uart-communicator.py)
 
 This usage requires the board to be synthesized with `TOP=UartTop` and any `DSP` and `SAMPLES` combination desired.
 
-The utility python program `uart-communicator.py` can be used to process raw data by transmitting it to the board and receiving processed data depending on `DSP` synthesized on the board. The intention of this utility program is to test the functionality of the different elements of the `DSP` on physical hardware. The usage of the program is:
+The utility python program [`uart-communicator.py`](uart-communicator.py) can be used to process raw data by transmitting it to the board and receiving processed data depending on `DSP` synthesized on the board. The intention of this utility program is to test the functionality of the different elements of the `DSP` on physical hardware. The usage of the program is:
 
 | Argument         | Required | Description                                                                      |
 | ---------------- | -------- | -------------------------------------------------------------------------------- |
@@ -324,15 +324,15 @@ Agile-FFT-Project/
 
 ### Audio Capture and Input Buffer
 
-The microphone continuously generates PCM samples. `AudioTop` stores samples only in its `Capture` state and advances the recording address when the microphone asserts its write-enable signal. Capture ends after `recordingSamples` valid samples have been stored.
+The microphone continuously generates PCM samples. [`AudioTop`](src/main/scala/top/AudioTop.scala) stores samples only in its `Capture` state and advances the recording address when the microphone asserts its write-enable signal. Capture ends after `recordingSamples` valid samples have been stored.
 
 ### PDM-to-PCM Conversion
 
 The onboard microphone represents sound using **Pulse Density Modulation (PDM)**, a stream of single bits in which the density of ones reflects the signal amplitude. The FFT operates on numerical samples, so the microphone data is converted to **Pulse Code Modulation (PCM)**.
 
-The `Microphone` module connects two stages. The Verilog `PdmDes` module generates the microphone clock, samples the incoming stream and collects it into 16-bit words. A register boundary transfers each word and its valid signal to the Chisel `PCM` module.
+The [`Microphone`](src/main/scala/audioIO/Microphone.scala) module connects two stages. The Verilog [`PdmDes`](src/main/resources/PdmDes.v) module generates the microphone clock, samples the incoming stream and collects it into 16-bit words. A register boundary transfers each word and its valid signal to the Chisel [`PCM`](src/main/scala/audioIO/PCM.scala) module.
 
-`PCM` counts the ones in ten consecutive valid words, giving a count $c$ for every 160 PDM bits. It subtracts the midpoint of 80 and scales the result into a signed 8-bit sample:
+[`PCM`](src/main/scala/audioIO/PCM.scala) counts the ones in ten consecutive valid words, giving a count $c$ for every 160 PDM bits. It subtracts the midpoint of 80 and scales the result into a signed 8-bit sample:
 
 $$x_{\mathrm{PCM}}=\operatorname{trunc}\left(\frac{127(c-80)}{80}\right).$$
 
@@ -344,21 +344,21 @@ This reduction from 160 PDM bits to one PCM sample is called *decimation*. At a 
 
 #### Original and Processed Recording Memories
 
-`AudioTop` contains two independent synchronous memories, `recordingMem` and `processedMem`, each holding `recordingSamples` signed 8-bit values. Both are annotated for block RAM inference and use one read and one write port. Only capture writes the original recording. All processing results are written to the processed memory.
+[`AudioTop`](src/main/scala/top/AudioTop.scala) contains two independent synchronous memories, `recordingMem` and `processedMem`, each holding `recordingSamples` signed 8-bit values. Both are annotated for block RAM inference and use one read and one write port. Only capture writes the original recording. All processing results are written to the processed memory.
 
 #### Frame Loading and Storage
 
-`FrameLoader` reads samples at `frameStart + index` from the original recording and writes them at local address `index` in the DSP input buffer. `FrameStore` performs the reverse transfer from the DSP output buffer into the processed recording. Both align addresses and enables with the one-cycle synchronous read latency and drain the final response before asserting completion. The loader pads out-of-range samples with zero; the store trims writes at the original recording boundary.
+[`FrameLoader`](src/main/scala/buffer/FrameLoader.scala) reads samples at `frameStart + index` from the original recording and writes them at local address `index` in the DSP input buffer. [`FrameStore`](src/main/scala/buffer/FrameStore.scala) performs the reverse transfer from the DSP output buffer into the processed recording. Both align addresses and enables with the one-cycle synchronous read latency and drain the final response before asserting completion. The loader pads out-of-range samples with zero; the store trims writes at the original recording boundary.
 
 ### FFT
 
 #### Sequential Radix-2 Architecture
 
-The sequential FFT and IFFT share a common radix-2 implementation, configured at elaboration for either the forward or inverse transform. Input samples are stored in bit-reversed order, allowing the transformed samples to be returned in natural order.
+The sequential FFT ([`FFTSeq`](src/main/scala/fft/FFTSeq.scala)) and IFFT ([`IFFTSeq`](src/main/scala/fft/IFFTSeq.scala)) share a common radix-2 implementation, [`Radix2Seq`](src/main/scala/fft/Radix2Seq.scala), configured at elaboration for either the forward or inverse transform. Input samples are stored in bit-reversed order, allowing the transformed samples to be returned in natural order.
 
 The transform executes $\log_2(N)$ stages, each consisting of $N/2$ butterfly operations. Intermediate results are stored in synchronous memory and updated in place, avoiding a separate buffer for every stage.
 
-The transform uses a ready/valid streaming interface. It accepts a complete frame before computation begins and holds output samples stable when the receiver applies backpressure. Forward and inverse transforms use separate instances of the shared core in `FFTDsp`.
+The transform uses a ready/valid streaming interface. It accepts a complete frame before computation begins and holds output samples stable when the receiver applies backpressure. Forward and inverse transforms use separate instances of the shared core in [`FFTDsp`](src/main/scala/dsp/FFTDsp.scala).
 
 #### Butterfly Operations
 
@@ -403,7 +403,7 @@ Twiddle factors are complex roots of unity. Their real and imaginary components 
 
 $$W_{\mathrm{int}}=\operatorname{round}(127W).$$
 
-Each component is rounded using `Math.round` and lies between -127 and +127. After complex multiplication, `Div127` rescales the products by dividing by 127. The signed division truncates toward zero.
+Each component is rounded using `Math.round` and lies between -127 and +127. After complex multiplication, [`Div127`](src/main/scala/arithmetic/Div127.scala) rescales the products by dividing by 127. The signed division truncates toward zero.
 
 #### Rounding, Truncation and Overflow
 
@@ -419,7 +419,7 @@ These operations approximate the mathematical transform. Quantization errors are
 
 ### Frequency-Domain Filter
 
-`BandpassFilter` implements a multiband binary frequency mask rather than a conventional single bandpass filter. It assigns bins to approximately logarithmically distributed bands using an elaboration-time lookup table.
+[`BandpassFilter`](src/main/scala/filter/BandpassFilter.scala) implements a multiband binary frequency mask rather than a conventional single bandpass filter. It assigns bins to approximately logarithmically distributed bands using an elaboration-time lookup table.
 
 #### Frequency Resolution and Band Mapping
 
@@ -465,7 +465,7 @@ The table describes non-negative frequencies only; the current negative-frequenc
 
 #### Frequency Masking
 
-A mask bit selects whether both the real and imaginary components of a bin pass through unchanged or are replaced by zero. `FFTDsp` advances the filter index only when a frequency sample is transferred to the IFFT.
+A mask bit selects whether both the real and imaginary components of a bin pass through unchanged or are replaced by zero. [`FFTDsp`](src/main/scala/dsp/FFTDsp.scala) advances the filter index only when a frequency sample is transferred to the IFFT.
 
 #### Current Mapping Limitations
 
@@ -475,7 +475,7 @@ The current implementation mirrors the first half of the band-index table to the
 
 The **Inverse Fast Fourier Transform (IFFT)** reconstructs a sequence of time-domain samples from the filtered frequency components.
 
-`IFFTSeq` receives one complex frequency-domain sample at a time through a ready/valid interface and collects a complete frame before performing the inverse transform. It uses the same sequential radix-2 architecture as the forward FFT, but reverses the sign of the imaginary twiddle component and divides the butterfly results by two at each stage.
+[`IFFTSeq`](src/main/scala/fft/IFFTSeq.scala) receives one complex frequency-domain sample at a time through a ready/valid interface and collects a complete frame before performing the inverse transform. It uses the same sequential radix-2 architecture as the forward FFT, but reverses the sign of the imaginary twiddle component and divides the butterfly results by two at each stage.
 
 For a transform of $N$ samples, there are $\log_2(N)$ stages, giving an overall normalization factor of $1/N$. Since division is performed on signed integers, truncation at each stage means the result is an approximation of the mathematical inverse FFT.
 
@@ -485,7 +485,7 @@ The reconstructed samples are returned in natural time order. The real component
 
 #### Overlapping Frames and Crossfading
 
-For frame length $N$ and overlap $O$, the hop size is $H=N-O$. Consecutive frames start at offsets $0,H,2H,\ldots$ in the original recording. `FFTDsp` retains the previous processed frame's last $O$ samples and blends them with the next frame's first $O$ samples.
+For frame length $N$ and overlap $O$, the hop size is $H=N-O$. Consecutive frames start at offsets $0,H,2H,\ldots$ in the original recording. [`FFTDsp`](src/main/scala/dsp/FFTDsp.scala) retains the previous processed frame's last $O$ samples and blends them with the next frame's first $O$ samples.
 
 For overlap index $i$, previous tail sample $a_i$ and current head sample $b_i$, the crossfade is
 
@@ -495,9 +495,9 @@ The interpolation uses complementary weights $(1-i/O)$ and $i/O$, preserving the
 
 #### Hardware Implementation and Pipelining
 
-Because $O$ is a power of two, division is implemented by an arithmetic right shift. `FFTDsp` instantiates `LinearInterpolationMul`, which allows Vivado to map the multiplication to dedicated DSP resources. A balanced shift-and-add alternative also exists in `LinearInterpolation`.
+Because $O$ is a power of two, division is implemented by an arithmetic right shift. [`FFTDsp`](src/main/scala/dsp/FFTDsp.scala) instantiates [`LinearInterpolationMul`](src/main/scala/arithmetic/LinearInterpolationMul.scala), which allows Vivado to map the multiplication to dedicated DSP resources. A balanced shift-and-add alternative also exists in [`LinearInterpolation`](src/main/scala/arithmetic/LinearInterpolation.scala).
 
-Two register boundaries surround the interpolation in `FFTDsp`. Addresses, valid bits and sample data advance together, preserving a throughput of one IFFT output sample per clock cycle while adding two cycles before the output memory write. Completion is asserted only when the final pipelined write commits.
+Two register boundaries surround the interpolation in [`FFTDsp`](src/main/scala/dsp/FFTDsp.scala). Addresses, valid bits and sample data advance together, preserving a throughput of one IFFT output sample per clock cycle while adding two cycles before the output memory write. Completion is asserted only when the final pipelined write commits.
 
 #### Interpolation History and Reprocessing
 
@@ -513,15 +513,15 @@ If the last frame extends beyond the recording, its missing inputs are zero-padd
 
 ### Output Buffer and Speaker Interface
 
-`Speaker` reads samples sequentially from the selected recording memory. It prefetches synchronous RAM responses and holds each sample for an exact sample period generated by `SampleRateTick`. At 100 MHz and 12.5 kHz, one audio sample occupies 8,000 system-clock cycles.
+[`Speaker`](src/main/scala/audioIO/Speaker.scala) reads samples sequentially from the selected recording memory. It prefetches synchronous RAM responses and holds each sample for an exact sample period generated by [`SampleRateTick`](src/main/scala/timing/SampleRateTick.scala). At 100 MHz and 12.5 kHz, one audio sample occupies 8,000 system-clock cycles.
 
-Signed PCM is converted to unsigned PWM input by flipping the sign bit. `PWMSpeaker` uses a free-running 8-bit counter to produce an active-low PWM waveform, with an enabled audio output. At 100 MHz, the PWM carrier frequency is 390.625 kHz. The playback sample returns to the unsigned midpoint when playback finishes.
+Signed PCM is converted to unsigned PWM input by flipping the sign bit. [`PWMSpeaker`](src/main/scala/audioIO/PWMSpeaker.scala) uses a free-running 8-bit counter to produce an active-low PWM waveform, with an enabled audio output. At 100 MHz, the PWM carrier frequency is 390.625 kHz. The playback sample returns to the unsigned midpoint when playback finishes.
 
 ### Top-Level Audio Controller
 
 #### State Machine and Frame Scheduling
 
-`AudioTop` coordinates acquisition, frame transfer, DSP processing and playback using a state machine. Processing follows `LoadFrame -> Launch -> WaitForDsp -> StoreFrame`, repeating until the final frame has been stored. Capture, processing and playback are mutually exclusive.
+[`AudioTop`](src/main/scala/top/AudioTop.scala) coordinates acquisition, frame transfer, DSP processing and playback using a state machine. Processing follows `LoadFrame -> Launch -> WaitForDsp -> StoreFrame`, repeating until the final frame has been stored. Capture, processing and playback are mutually exclusive.
 
 #### Button Synchronization and Request Priority
 
@@ -539,16 +539,16 @@ The project uses **ScalaTest** and **ChiselTest** to simulate hardware modules a
 
 ### FFT and Inverse FFT
 #### Sequential Transforms
-`Radix2SeqTest` checks both the sequential FFT and the inverse FFT with *2, 4, 32, 64,* and *128* samples. Each output's real and imaginary components are compared exactly with a fixed-point Scala software reference model that reproduces the hardware's arithmetic and width handling.
+[`Radix2SeqTest`](src/test/scala/fft/Radix2SeqTest.scala) checks both the sequential FFT and the inverse FFT with *2, 4, 32, 64,* and *128* samples. Each output's real and imaginary components are compared exactly with a fixed-point Scala software reference model that reproduces the hardware's arithmetic and width handling.
 
 The inputs include zeroes, constant values, positive and negative impulses, alternating values, sine and cosine waves, combined frequencies, and reproducible random data. Multiple frames are processed in sequence to check that the transform returns its input-loading state correctly.
 
 The tests also introduce pauses on the streaming interface. They check that the output remains valid and unchanged while the receiver is not ready, and that input is not accepted while the transform is computing or outputting a frame. For frames without pauses, the expected cycle count is checked.
 
-`IFFTSeqTest` also compares the inverse transform against the software reference for complex inputs. A separate round-trip test sends a 32-sample frame through the FFT and IFFT and checks that the reconstructed real samples are within 2 units of the input and the imaginary components are within 2 units of zero.
+[`IFFTSeqTest`](src/test/scala/fft/IFFTSeqTest.scala) also compares the inverse transform against the software reference for complex inputs. A separate round-trip test sends a 32-sample frame through the FFT and IFFT and checks that the reconstructed real samples are within 2 units of the input and the imaginary components are within 2 units of zero.
 
 #### Combinational Transforms
-`FFTHardwareTest` checks the combinational FFT using several signals with recognizable frequency-domain results:
+[`FFTHardwareTest`](src/test/scala/fft/FFTHardwareTest.scala) checks the combinational FFT using several signals with recognizable frequency-domain results:
 - A constant input produces a nonzero DC bin and zero in the other bins.
 - An impulse produces an approximately flat spectrum.
 - A single-frequency sine wave produces its largest peaks at the expected frequency bin and its mirror.
@@ -558,51 +558,54 @@ The combinational inverse FFT is also checked with a DC input and random complex
 
 #### Transform Memory and Arithmetic
 
-`Radix2SeqTest` checks the two half-depth memory banks, their read/write port counts, and conflict-free parity mapping across FFT stages. `Div127Test` checks signed division. `LinearInterpolationTest` and `LinearInterpolationMulTest` exercise boundary and random inputs for transform lengths from 32 to 1024 against an integer reference using floor division.
+[`Radix2SeqTest`](src/test/scala/fft/Radix2SeqTest.scala) checks the two half-depth memory banks, their read/write port counts, and conflict-free parity mapping across FFT stages. [`Div127Test`](src/test/scala/arithmetic/Div127Test.scala) checks signed division. [`LinearInterpolationTest`](src/test/scala/arithmetic/LinearInterpolationTest.scala) and [`LinearInterpolationMulTest`](src/test/scala/arithmetic/LinearInterpolationMulTest.scala) exercise boundary and random inputs for transform lengths from 32 to 1024 against an integer reference using floor division.
 
 ### DSP Pipeline and Interpolation Tests
 
-`dsp.FFTDspTest` verifies FFT, masking and IFFT against a software reference using 32-sample frames. It also checks overlapping frames, retained-tail interpolation and history reset with several frequency masks. The reference currently reproduces the hardware frequency mapping; agreement alone does not establish mathematically correct conjugate symmetry.
+[`FFTDspTest`](src/test/scala/dsp/FFTDspTest.scala) verifies FFT, masking and IFFT against a software reference using 32-sample frames. It also checks overlapping frames, retained-tail interpolation and history reset with several frequency masks. The reference currently reproduces the hardware frequency mapping; agreement alone does not establish mathematically correct conjugate symmetry.
 
 ### Frequency-Domain Filter Tests
 
-`SimpleBandpassTest` verifies frequency-bin masking using an all-pass mask, an all-stop mask, individual enabled bands and a random mask.
+[`SimpleBandpassTest`](src/test/scala/filter/SimpleBandpassTest.scala) verifies frequency-bin masking using an all-pass mask, an all-stop mask, individual enabled bands and a random mask.
 
 Both the real and imaginary components are compared against the expected output. The reference model currently reproduces the hardware's frequency mapping, so independent conjugate-symmetry tests are required to verify its mathematical correctness.
 
 ### Recording Buffer and Frame-Transfer Tests
 
-`FrameTransferTest` checks repeated synchronous frame loading and storage at different start addresses, including overlapping and partial frames. It verifies the expected data and addresses, zero padding and trimming.
+[`FrameTransferTest`](src/test/scala/buffer/FrameTransferTest.scala) checks repeated synchronous frame loading and storage at different start addresses, including overlapping and partial frames. It verifies the expected data and addresses, zero padding and trimming.
 
 ### Microphone and PCM Conversion Tests
 
-`PCMTest` checks density-to-PCM conversion, invalid-word handling and reproducible random PDM inputs. `PdmBlackBoxTest` and `MicrophoneTest` exercise the deserializer and microphone acquisition, including enable behavior and valid samples.
+[`PCMTest`](src/test/scala/audioIO/PCMTest.scala) checks density-to-PCM conversion, invalid-word handling and reproducible random PDM inputs. [`PdmBlackBoxTest`](src/test/scala/audioIO/PdmBlackBoxTest.scala) and [`MicrophoneTest`](src/test/scala/audioIO/MicrophoneTest.scala) exercise the deserializer and microphone acquisition, including enable behavior and valid samples.
 
 ### Speaker Playback and Sample-Timing Tests
 
-`PlaybackTest` checks sample order, exact sample duration and repeated playback. `SpeakerTest` verifies that PWM duty cycle varies with the sample value and that the audio output is enabled. `SampleRateTickTest` checks sample tick timing.
+[`PlaybackTest`](src/test/scala/audioIO/PlaybackTest.scala) checks sample order, exact sample duration and repeated playback. [`SpeakerTest`](src/test/scala/audioIO/SpeakerTest.scala) verifies that PWM duty cycle varies with the sample value and that the audio output is enabled. [`SampleRateTickTest`](src/test/scala/timing/SampleRateTickTest.scala) checks sample tick timing.
 
 ### Top-Level Integration and Configuration Tests
 
-`AudioTopTest` verifies separate recording memories, capture, frame transfers, non-destructive processing, reprocessing and playback against a reference model. Its functional configurations use eight-point transforms, 24-sample recordings and overlaps of 0, 2 and 4 samples. `AudioConfigurationTest` verifies rejection of unsupported configurations. `UartTopTest` tests the UART path with `EmptyDsp`.
+[`AudioTopTest`](src/test/scala/top/AudioTopTest.scala) verifies separate recording memories, capture, frame transfers, non-destructive processing, reprocessing and playback against a reference model. Its functional configurations use eight-point transforms, 24-sample recordings and overlaps of 0, 2 and 4 samples. [`AudioConfigurationTest`](src/test/scala/top/AudioConfigurationTest.scala) verifies rejection of unsupported configurations. [`UartTopTest`](src/test/scala/top/UartTopTest.scala) tests the UART path with [`EmptyDsp`](src/main/scala/dsp/EmptyDsp.scala).
 
 ### Co-Simulation and Reference Models
 
-The repository includes floating-point and fixed-point software FFT models, generated waveform inputs and comparison tests. Exact comparison is used where the reference matches RTL arithmetic and width semantics, while tolerance-based comparisons are used to evaluate deviations from the mathematical transform or original input signal.
+The repository includes floating-point ([`FFTFP`](src/main/scala/cosimulation/FFTFP.scala)) and fixed-point ([`FFTRadix2`](src/main/scala/cosimulation/FFTRadix2.scala)) software FFT models, generated waveform inputs and comparison tests. Exact comparison is used where the reference matches RTL arithmetic and width semantics, while tolerance-based comparisons are used to evaluate deviations from the mathematical transform or original input signal.
 
-The [`generate_hex.py`](co-simulation/generate_hex.py) target generates input waveforms and corresponding reference HEX files using [`GenerateHexReference.scala`](src/main/scala/cosimulation/GenerateHexReference.scala). The expected outputs are calculated using the existing fixed-point Scala FFT and IFFT software models, including frequency masking and output-width handling, without executing the Chisel hardware.
+The `generate-hex` target generates input waveforms using [`generate_hex.py`](co-simulation/generate_hex.py) and corresponding reference HEX files using
+[`GenerateHexReference.scala`](src/main/scala/cosimulation/GenerateHexReference.scala). The expected outputs are calculated using the existing fixed-point Scala FFT and IFFT software models, including frequency masking and output-width handling, without executing the Chisel hardware.
 
 ```bash
 make generate-hex SAMPLES=1024
 ```
 
-The generated reference files can be supplied to `uart-communicator.py` using the `-x` argument, enabling bit-exact verification of the physical FPGA against the software reference when the configurations match.
+The generated reference files can be supplied to [`uart-communicator.py`](uart-communicator.py) using the `-x` argument, enabling bit-exact verification of the physical FPGA against the software reference when the configurations match.
 
 A passing fixed-point reference comparison verifies numerical agreement with the hardware model but does not, by itself, establish perceptual audio quality. Full-size reconstruction tests and captured-audio comparisons remain useful additions.
 
 ### Continuous Integration
 
-GitHub Actions runs the full Scala and Chisel test suite on pushes to `main`,
+[Shared CI actions](.github/actions)
+
+[GitHub Actions](.github/workflows) runs the full Scala and Chisel test suite on pushes to `main`,
 pull requests targeting `main`, and manual workflow runs. The shared CI workflow
 sets up Python 3.12, Java 17, sbt, and Verilator 5.044 with Clang on Ubuntu 24.04,
 then generates the sine-wave test input with `make sine` and runs `sbt test`.
@@ -613,7 +616,7 @@ cancelled automatically.
 
 ### FPGA Resource Utilization
 
-The following post-route resource utilization is from the `AudioTop` Vivado 2026.1 report for the Nexys A7-100T (`xc7a100tcsg324-1`) using 
+The following post-route resource utilization is from the [`AudioTop`](src/main/scala/top/AudioTop.scala) Vivado 2026.1 report for the Nexys A7-100T (`xc7a100tcsg324-1`) using 
 ```bash
 make fpga TOP=AudioTop SAMPLES=1024 OVERLAP_SAMPLES=512 WIDTH=8 SAMPLE_RATE=12500 RECORDING_SAMPLES=13312
 ```
@@ -634,7 +637,7 @@ The transform size, overlap and recording length are not recorded in the utiliza
 
 The butterfly pipeline has a writeback latency of five clock cycles and an initiation interval of one clock cycle within each FFT stage.
 
-The unstalled sequential-transform latency expected by `SeqTransformTestUtils` is
+The unstalled sequential-transform latency expected by [`SeqTransformTestUtils`](src/test/scala/util/SeqTransformTestUtils.scala) is
 
 $$C(N)=2N+\log_2(N)\left(\frac{N}{2}+5\right).$$
 
