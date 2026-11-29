@@ -230,7 +230,7 @@ Change the filter switches and request processing again. Each processing pass re
 
 This usage requires the board to be synthesized with `TOP=UartTop`, `DSP=FFTDsp` and `SAMPLES=1024`. 
 
-The utility python program `uart-audio-processor.py` can be used to process external audio files stored on a PC by transmitting the audio to the board and receiving the processed audio.
+The utility python program `uart-audio-processor.py` can be used to process external audio files stored on a PC by transmitting the audio to the board and receiving the processed audio. The usage of the program is:
 
 | Argument         | Required | Description                                                                      |
 | ---------------- | -------- | -------------------------------------------------------------------------------- |
@@ -250,7 +250,7 @@ During processing, the board will use its switches to control the bands of the b
 
 This usage requires the board to be synthesized with `TOP=UartTop` and any `DSP` and `SAMPLES` combination desired.
 
-The utility python program `uart-communicator.py` can be used to process raw data by transmitting it to the board and receiving
+The utility python program `uart-communicator.py` can be used to process raw data by transmitting it to the board and receiving processed data depending on `DSP` synthesized on the board. The intention of this utility program is to test the functionality of the different elements of the `DSP` on physical hardware. The usage of the program is:
 
 | Argument         | Required | Description                                                                      |
 | ---------------- | -------- | -------------------------------------------------------------------------------- |
@@ -259,7 +259,14 @@ The utility python program `uart-communicator.py` can be used to process raw dat
 | -x/-expected     | No       | The path of a .hex file containing expected values                               |
 | -p/--serial-port | No       | The serial port to be used. If not provided, the program will find a serial port |
 
-TODO: write this (Sebastian is working on it)
+The number of samples in the input .hex file (and the .hex file with expected values if provided) must match `SAMPLES`. If no output or expected file is specified, the program will print the received values to the terminal in a human readable format. If an output file is specified, it will instead write the received values in the same .hex file format to this. If an expected file is specified, the program will assert that the received values and the expected values are identical and exit with a non-zero exit code if they are not. The -output and -expected options are mutually exclusive.
+
+Example usage where `co-simulation/generated_hex/32/sine.hex` is a .hex file with 32 samples, and the board was synthesized with `SAMPLES=32`:
+
+```bash
+python3 uart-communicator.py -i co-simulation/generated_hex/32/sine.hex
+python3 uart-communicator.py -i co-simulation/generated_hex/32/sine.hex -o co-simulation/generated_hex/32/sine_out.hex
+```
 
 ## Project Structure
 
