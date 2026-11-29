@@ -5,7 +5,6 @@ import chisel3.util.log2Ceil
 import chiseltest._
 import cosimulation.{ComplexValue, FFTRadix2}
 import org.scalatest.Assertions
-import _root_.util.SignalTestUtils.wrapSigned
 
 object SeqTransformTestUtils extends Assertions {
   def frameCycles(samples: Int): Int =
@@ -13,12 +12,17 @@ object SeqTransformTestUtils extends Assertions {
 
   def frameTimeout(samples: Int): Int = frameCycles(samples) + 4 * samples + 100
 
+  def saturateSigned(value: Int, width: Int): Int = {
+    val min = -(1 << (width - 1))
+    val max = (1 << (width - 1)) - 1
+
+    math.max(min, math.min(max, value))
+  }
+
   // Check one frame; callers supply filename/frame context with withClue.
-  def checkFrame(dut: SeqTransformHarness, input: Seq[ComplexValue], width: Int,
-                 samples: Int, inverse: Boolean, useStalls: Boolean): Unit = {
+  def checkFrame(dut: SeqTransformHarness, input: Seq[ComplexValue], width: Int, samples: Int, inverse: Boolean, useStalls: Boolean): Unit = {
     val expected = if (inverse) {
-      FFTRadix2.ifftComplex(input).map(value =>
-        ComplexValue(wrapSigned(value.re, width), wrapSigned(value.im, width)))
+      FFTRadix2.ifftComplex(input).map(value => ComplexValue( saturateSigned(value.re, width), saturateSigned(value.im, width)))
     } else FFTRadix2.fftComplex(input)
     var cycles = 0
     def step(): Unit = {
