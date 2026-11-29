@@ -7,7 +7,8 @@ Repository for the DTU Agile Hardware Design course [Agile Hardware Design [0220
 - [Features](#features)
 - [System Overview](#system-overview)
 - [Build and Run](#build-and-run)
-- [Using the Board](#using-the-board)
+- [Using the Board (AudioTop)](#using-the-board-audiotop)
+- [Using the Board (UartTop)](#using-the-board-uarttop)
 - [Project Structure](#project-structure)
 - [Design and Implementation](#design-and-implementation)
 - [Testing](#testing)
@@ -22,7 +23,7 @@ The project implements a parameterized radix-2 FFT and IFFT with a configurable 
 
 ### Authors
 - Marilouise Arbøl - (s214401)
-- Sebastian Holdt - (s235475)
+- Sebastian Tobias Holdt - (s235475)
 - Mads Pedersen - (s235472)
 - Frederik Lauritz Udby - (s224781)
 - Robert Yoo - (s253067)
@@ -39,6 +40,7 @@ The project's central feature is a parameterized, hardware-based audio pipeline 
 - **Inverse FFT:** Reconstructs time-domain samples from the filtered frequency-domain data.
 - **Configurable frame overlap:** Overlapping IFFT frames are crossfaded using linear interpolation. Overlap can also be disabled.
 - **Speaker output:** Outputs audio through a PWM interface.
+- **Uart input and output:** Use UART instead of microphone/speaker to process external signals and to not limit processing to audio signals.
 - **Non-destructive processing:** Original and processed recordings are stored separately.
 - **Independent audio control:** Recording, processing and playback are requested separately and executed one operation at a time.
 - **Pipelined butterfly computation:** The sequential FFT and IFFT support issuing one butterfly per clock cycle.
@@ -88,21 +90,21 @@ sbt compile
 Generate the microphone-to-speaker audio design:
 
 ```bash
-make rtl TOP=AudioTop
+make rtl
 ```
 
-Generated files are written to `generated/`. The defaults are 32 samples and an 8-bit sample width. Override them when generating the design, for example:
+Generated files are written to `generated/`. The defaults are `TOP=AudioTop`,  1024 samples and an 8-bit sample width. Override them when generating the design, for example:
 
 ```bash
-make rtl TOP=AudioTop SAMPLES=64 WIDTH=8
+make rtl TOP=UartTop SAMPLES=64 WIDTH=8
 ```
 
 `SAMPLES` must be a power of two and at least 2. `AudioTop` itself requires `WIDTH=8`, independently of the FPGA constraints.
 
-AudioTop uses 50% frame overlap by default (`OVERLAP_SAMPLES=SAMPLES/2`).
+If `OVERLAP_SAMPLES=SAMPLES/2` is specified, AudioTop will use 50% frame overlap.
 Frames advance by `SAMPLES - OVERLAP_SAMPLES`; the blended head of each frame
 replaces the preceding frame's tail. Partial final frames are zero-padded for
-processing and trimmed when stored, preserving the recording length. Use
+processing and trimmed when stored, preserving the recording length. Use the default
 `OVERLAP_SAMPLES=0` to disable interpolation. Otherwise, overlap must be a power
 of two from 2 through `SAMPLES/2`; use zero for a two-sample transform.
 For example:
@@ -112,19 +114,25 @@ make rtl TOP=AudioTop SAMPLES=1024 OVERLAP_SAMPLES=512
 make rtl TOP=AudioTop SAMPLES=1024 OVERLAP_SAMPLES=0
 ```
 
-The default Makefile top is `UartTop`, which currently instantiates `EmptyDsp`, not the FFT/filter/IFFT pipeline.
+The default Makefile top is `AudioTop`. To use the UART instead of the microphone and the speaker, specify `TOP=UartTop`. This instantiates an `FFTDsp` as its dsp core. This consists of the FFT/filter/IFFT pipeline. If only an FFT is wanted, specify `TOP=FFTOnly`. If no dsp core is wanted, specify `TOP=EmptyDsp`. In the last case, the output values will match the input values exactly. Examples of this are:
+
+```bash
+make rtl TOP=UartTop SAMPLES=1024 DSP=FFTDsp
+make rtl TOP=UartTop SAMPLES=32 DSP=FFTOnly
+```
 
 ### Configuration Parameters
 
-| Parameter              | Default                  | Requirements                                     |
-| ---------------------- | ------------------------ | ------------------------------------------------ |
-| `SAMPLES`              | 32                       | Power of two, at least 2                         |
-| `OVERLAP_SAMPLES`      | `SAMPLES/2`              | Zero or a power of two between 2 and `SAMPLES/2` |
-| `WIDTH`                | 8                        | AudioTop requires 8 bits                         |
-| `SAMPLE_RATE`          | 12500                    | Fixed for AudioTop                               |
-| `CLK_FREQ`             | 100000000                | Fixed for AudioTop                               |
-| `RECORDING_SAMPLES`    | Approximately one second | At least `SAMPLES` and divisible by `SAMPLES`    |
-| `TOP`                  | `UartTop`                | Use `AudioTop` for audio processing              |
+| Parameter              | Default                  | Requirements                                                           |
+| ---------------------- | ------------------------ | ---------------------------------------------------------------------- |
+| `SAMPLES`              | 1024                     | Power of two, at least 2                                               |
+| `OVERLAP_SAMPLES`      | 0                        | Zero or a power of two between 2 and `SAMPLES/2`                       |
+| `WIDTH`                | 8                        | AudioTop requires 8 bits                                               |
+| `SAMPLE_RATE`          | 12500                    | Fixed for AudioTop                                                     |
+| `CLK_FREQ`             | 100000000                | Fixed for AudioTop                                                     |
+| `RECORDING_SAMPLES`    | Approximately one second | At least `SAMPLES` and divisible by `SAMPLES`                          |
+| `TOP`                  | `AudioTop`               | Use `UartTop` for UART instead of microphone/speaker                   |
+| `DSP`                  | `FFTDsp`                 | Only applicable for `TOP=UartTop`. Alternatives: `FFTOnly`, `EmptyDsp` |
 
 If `RECORDING_SAMPLES` is not specified, the recording length is calculated as
 
@@ -135,6 +143,18 @@ This rounds one second of audio up to a whole number of FFT frames. For example,
 ### Build and program the FPGA
 
 With Vivado available on `PATH`, generate the audio design and build a bitstream for the Nexys A7-100T:
+
+```bash
+make fpga TOP=AudioTop SAMPLES=1024
+```
+
+Or simply:
+
+```
+make
+```
+
+To include interpolation:
 
 ```bash
 make fpga TOP=AudioTop SAMPLES=1024 OVERLAP_SAMPLES=512
@@ -165,7 +185,7 @@ make image PYTHON=python3
 
 The plot is saved as `co-simulation/fft_comparison.png`. The comparison test currently requires `SAMPLES=32`.
 
-## Using the Board
+## Using the Board (AudioTop)
 
 ### Buttons and Filter Switches
 
@@ -203,6 +223,10 @@ Requests received while another operation is active are ignored rather than queu
 ### Reprocessing an Existing Recording
 
 Change the filter switches and request processing again. Each processing pass reads the original recording, writes into a separate processed memory and clears the retained interpolation history. It does not repeatedly filter the previous output.
+
+## Using the Board (UartTop)
+
+TODO: write this (Sebastian is working on it)
 
 ## Project Structure
 
