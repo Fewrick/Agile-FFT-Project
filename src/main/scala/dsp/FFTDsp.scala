@@ -5,7 +5,7 @@ import chisel3._
 import chisel3.util._
 import fft.{FFTSeq, IFFTSeq}
 import filter.BandpassFilter
-import arithmetic.LinearInterpolation
+import arithmetic.LinearInterpolationMul
 
 /** With overlap enabled, consecutive input frames must have hop size
   * samples - overlapSamples. Read all samples from the first output frame;
@@ -105,46 +105,88 @@ class FFTDsp(override val inputDataWidth: Int, override val samples: Int, overri
 
     ifft.io.out.ready := busy
 
-    // Match the existing PCM conversion before retaining or blending samples.
+    val fire = ifft.io.out.fire
+
     val pcmSample = Wire(SInt(inputDataWidth.W))
     pcmSample := ifft.io.out.data.re
-    val outputSample = WireDefault(pcmSample)
+
+    // -------------------------
+    // Pipeline stage 1: Capture
+    // -------------------------
+
+    val s1Valid = RegNext(fire, false.B)
+    val s1Addr = RegEnable(outputIndex, fire)
+    val s1Sample = RegEnable(pcmSample, fire)
+
+    val outputSample = WireDefault(s1Sample)
 
     if (overlapSamples > 0) {
         val tail = Reg(Vec(overlapSamples, SInt(inputDataWidth.W)))
         val hasTail = RegInit(false.B)
         val overlapWidth = log2Ceil(overlapSamples)
-        val interpolation = Module(new LinearInterpolation(inputDataWidth, samples, overlapSamples))
-        interpolation.io.a := tail(outputIndex(overlapWidth - 1, 0))
-        interpolation.io.b := pcmSample
-        interpolation.io.index := outputIndex(overlapWidth - 1, 0)
+        val overlapIndex =outputIndex(overlapWidth - 1, 0)
 
-        when(hasTail && outputIndex < overlapSamples.U) {
+        // Register interpolation operands and control.
+        val s1Tail = RegEnable(tail(overlapIndex), fire)
+        val s1Index = s1Addr(overlapWidth - 1, 0)
+        val s1Blend = RegEnable(hasTail && outputIndex < overlapSamples.U, fire)
+
+        // -------------------------
+        // Interpolation
+        // -------------------------
+
+        val interpolation = Module(new LinearInterpolationMul(inputDataWidth, samples, overlapSamples))
+
+        interpolation.io.a := s1Tail
+        interpolation.io.b := s1Sample
+        interpolation.io.index := s1Index
+
+        when(s1Blend) {
             outputSample := interpolation.io.out
         }
+
+        // Tail management remains tied to IFFT transfers.
+
         when(io.start && !busy && firstFrame) {
             hasTail := false.B
         }
-        when(ifft.io.out.fire) {
+
+        when(fire) {
             when(outputIndex >= (samples - overlapSamples).U) {
-                tail(outputIndex(overlapWidth - 1, 0)) := pcmSample
+                tail(overlapIndex) := pcmSample
             }
+
             when(outputIndex === lastIndex) {
                 hasTail := true.B
             }
         }
     }
 
-    when(ifft.io.out.fire) {
-        // Store only the real component
-        memOut.write(
-            outputIndex,
-            outputSample
-        )
+    // -------------------------
+    // Pipeline stage 2: Result
+    // -------------------------
 
-        when(outputIndex === lastIndex) {
+    val s2Valid = RegNext(s1Valid, false.B)
+    val s2Addr = RegEnable(s1Addr, s1Valid)
+    val s2Sample = RegEnable(outputSample, s1Valid)
+
+    // -------------------------
+    // Output memory write
+    // -------------------------
+
+    when(s2Valid) {
+        memOut.write(s2Addr, s2Sample)
+
+        when(s2Addr === lastIndex) {
             outputComplete := true.B
-        }.otherwise {
+        }
+    }
+
+    // Advance the input-side counter independently
+    // of the output memory write.
+
+    when(fire) {
+        when(outputIndex =/= lastIndex) {
             outputIndex := outputIndex + 1.U
         }
     }
