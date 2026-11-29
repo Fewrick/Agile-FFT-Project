@@ -48,14 +48,14 @@ generate-hex-all:
 
 .PHONY: test-generated-hex
 test-generated-hex: generate-hex-all
-	$(SBT) "testOnly cosimulation.GeneratedHexTest"
+	$(SBT) $(SBT_ARGS) "testOnly cosimulation.GeneratedHexTest"
 
 .PHONY: fft-output graph
 fft-output:
 	@test "$(SAMPLES)" = 32 || (echo "FFTOutputTest requires SAMPLES=32"; exit 1)
 	$(MAKE) generate-hex
 	FFT_INPUT="$(CURDIR)/co-simulation/generated_hex/$(SAMPLES)/$(WAVEFORM).hex" FFT_PYTHON="$(PYTHON)" \
-		$(SBT) "testOnly cosimulation.FFTOutputTest"
+		$(SBT) $(SBT_ARGS) "testOnly cosimulation.FFTOutputTest"
 
 graph:
 	MPLCONFIGDIR=/tmp/fft-matplotlib MPLBACKEND=Agg \
