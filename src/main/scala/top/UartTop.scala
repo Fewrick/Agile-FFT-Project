@@ -5,7 +5,7 @@ import chisel3.util._
 import chisel.lib.uart._
 import dsp.{FFTDsp, FFTOnly, EmptyDsp}
 
-class UartTop(val freq : Int, val baud : Int, val samples : Int, val width: Int, val bands: Int, val dsp: String) extends Module {
+class UartTop(val freq : Int, val baud : Int, val samples : Int, val width: Int, val bands: Int, val dsp: String = "EmptyDsp") extends Module {
   val io = IO(new Bundle {
     val rx = Input(Bool())
     val tx = Output(Bool())
