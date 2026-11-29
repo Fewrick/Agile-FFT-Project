@@ -17,7 +17,7 @@ Repository for the DTU Agile Hardware Design course [Agile Hardware Design [0220
 ## Introduction / Motivation 
 We wanted to explore how digital signal processing could be implemented directly in hardware. We were interested in how an FFT algorithm works, because it gives an interesting way to break sound into frequency components.  We wanted to work with the whole process of using an FFT to  break down an audio clip, filtering specific selected frequencies, and applying an inverse FFT to reconstruct the clip. Thus learning how signal and music processing works when implemented in hardware. 
 
-The idea is to generate any FFT (Fast Fourier Transform) in hardware from configurable design parameters such as the input size and the amount of stages. This would take some short sound clip and turn it into the frequency domain. In order to see some change to our signal, we plan to add some simple signal processing in the form of a filter (e.g. filtering low frequencies). Afterwards, we apply inverse-FFT to get the signal back into the time domain, such that we can output the processed signal on a small speaker.
+The idea is to generate a parameterized radix-2 FFT in hardware, with a configurable transform length and sample width. The number of stages is determined by the transform length as $\log_2(N)$. This would take some short sound clip and turn it into the frequency domain. In order to see some change to our signal, we plan to add some simple signal processing in the form of a filter (e.g. filtering low frequencies). Afterwards, we apply inverse-FFT to get the signal back into the time domain, such that we can output the processed signal on a small speaker.
 
 ### Authors:
 - Marilouise Arbøl - (s214401)
@@ -27,16 +27,22 @@ The idea is to generate any FFT (Fast Fourier Transform) in hardware from config
 - Robert Yoo - (s253067)
 
 ## Features
-The projects central feature is a parameterized, hardware-based audio pipeline that demonstrates how FFT analysis, frequency filtering, and inverse transformation can be combined to process sound. The most important features are listed below. (Not ordered by importance)
-- **Configurable FFT size and sample width:** Transform length and input width are design parameters. The transform supports sizes that are powers of two; the integrated audio design defaults to 32 samples and 8-bit input.
-- **Forward FFT:** Converts a frame of real audio samples into complex frequency-domain data using a radix-2 FFT.
-- **Inverse FFT:** Converts the filtered frequency-domain data back into time-domain samples. 
-- **Frequency-domain filtering:** A 16-bit mask controls which groups of frequency bins pass through and which are zeroed. The bin mapping accounts for the FFT's mirrored spectrum.
-- **Complete audio-processing chain:** The integrated design captures a block of audio, runs the FFT, applies the filter, performs the inverse FFT, and makes the processed samples available for playback. 
-- **Microphone input:** Accepts a PDM microphone signal, decimates it to PCM samples, and captures samples for processing.
-- **Frame interpolation:** Overlapping IFFT frames are crossfaded with linear interpolation before playback. Each processing pass starts with fresh interpolation history.
-- **Speaker output:** Outputs processed audio through a PWM speaker interface.
-- **Hardware generation and testing:** The chisel design can generate Verilog, and the repository includes tests for transform behavior, filtering, audio I/O, and top-level integration. 
+
+The project's central feature is a parameterized, hardware-based audio pipeline that combines FFT analysis, frequency filtering and inverse transformation. The main features are:
+
+- **Complete audio-processing chain:** Captures, processes and plays back audio directly in hardware.
+- **Configurable FFT size and sample width:** The transform length and input width are configurable. AudioTop currently requires an 8-bit sample width.
+- **Microphone input:** Converts a PDM microphone signal into PCM samples.
+- **Forward FFT:** Converts real audio samples into complex frequency-domain data using a radix-2 FFT.
+- **Frequency-domain filtering:** A 16-bit mask controls approximately logarithmically distributed frequency bands.
+- **Inverse FFT:** Reconstructs time-domain samples from the filtered frequency-domain data.
+- **Frame interpolation:** Overlapping IFFT frames are crossfaded using linear interpolation.
+- **Speaker output:** Outputs audio through a PWM interface.
+- **Non-destructive processing:** Original and processed recordings are stored separately.
+- **Independent audio control:** Recording, processing and playback are controlled independently.
+- **Pipelined butterfly computation:** The sequential FFT and IFFT support issuing one butterfly per clock cycle.
+- **Banked memory architecture:** Two parity-based memory banks provide simultaneous access to butterfly operands.
+- **Hardware generation and testing:** The Chisel design generates Verilog and includes automated tests for individual modules and system integration.
 
 ### Current Limitations
 
@@ -105,9 +111,21 @@ make rtl TOP=AudioTop SAMPLES=1024 OVERLAP_SAMPLES=512
 make rtl TOP=AudioTop SAMPLES=1024 OVERLAP_SAMPLES=0
 ```
 
-With overlap enabled, frames advance by `SAMPLES - OVERLAP_SAMPLES`. The blended head of each new frame replaces the preceding frame's tail. A partial final frame is zero-padded during loading and trimmed during storage, preserving the recording length. A two-sample transform requires `OVERLAP_SAMPLES=0` because the default overlap of one sample is unsupported.
-
 The default Makefile top is `UartTop`, which currently instantiates `EmptyDsp`, not the FFT/filter/IFFT pipeline.
+
+### Configuration Parameters
+
+| Parameter              | Default                  | Requirements                                     |
+| ---------------------- | ------------------------ | ------------------------------------------------ |
+| `SAMPLES`              | 32                       | Power of two, at least 2                         |
+| `OVERLAP_SAMPLES`      | `SAMPLES/2`              | Zero or a power of two between 2 and `SAMPLES/2` |
+| `WIDTH`                | 8                        | AudioTop requires 8 bits                         |
+| `SAMPLE_RATE`          | 12500                    | Fixed for AudioTop                               |
+| `CLK_FREQ`             | 100000000                | Fixed for AudioTop                               |
+| `RECORDING_SAMPLES`    | Approximately one second | At least `SAMPLES` and divisible by `SAMPLES`    |
+| `TOP`                  | `UartTop`                | Use `AudioTop` for audio processing              |
+
+By default, the recording length is rounded up to the nearest multiple of the transform length.
 
 ### Build and program the FPGA
 
@@ -149,23 +167,24 @@ The plot is saved as `co-simulation/fft_comparison.png`. The comparison test cur
 
 The controller accepts three independent button requests:
 
-| Logical input | Function |
-| --- | --- |
-| `start` | Capture a new recording |
-| `process` | Filter the original recording using the selected mask |
-| `output` | Play the processed recording, or the original if no processed recording exists |
-| `reset` | Reset the controller and status |
+| Logical input | Physical button | Function                       |
+| ------------- | --------------- | ------------------------------ |
+| `start`       | Up (BTNU)       | Capture a new recording        |
+| `process`     | Left (BTNL)     | Process the original recording |
+| `output`      | Right (BTNR)    | Play the current recording     |
+| `reset`       | Center (BTNC)   | Reset the system               |
 
 Each filter switch selects a frequency band. A value of 1 passes the associated bins; a value of 0 suppresses them. The physical button and LED pin assignments are defined in the board's XDC constraints.
 
 ### Status LEDs
 
-| `streamOut` bit | Status |
-| --- | --- |
-| 0 | A recording is available |
-| 1 | A processed recording is available |
-| 2 | Speaker playback is active |
-| 3–7 | Unused (zero) |
+| `streamOut` bit | Status                             |
+| --------------- | ---------------------------------- |
+| 0               | A recording is available           |
+| 1               | A processed recording is available |
+| 2               | Speaker playback is active         |
+
+Starting a new recording clears both the recording and processed-recording indicators. Starting a new processing pass clears only the processed-recording indicator until processing is complete.
 
 ### Capture, Process and Playback
 
@@ -244,8 +263,6 @@ The `Microphone` module connects two stages. First, the Verilog `PdmDes` module 
 The `PCM` module counts the ones in ten consecutive words, giving one count for every 160 PDM bits. It then subtracts the midpoint of 80, so an equal number of ones and zeroes represents zero amplitude. Counts above or below that midpoint then represents positive and negative values. Finally, the result is scaled into a signed 8-bit sample, and a *valid* signal indicates when that sample is ready to be stored for processing. 
 
 This reduction from 160 PDM bits to one PCM sample is called *decimation*. With the microphone clock running at approximately 2 MHz, it produces samples at approximately 12.5 kHz. The resulting block of PCM samples can then be passed to the FFT. 
-
-**(For a more in-depth/detailed description of the different modules that make up this functionality, imagine that we have a separate readme file located near the files)**
  
 ### Recording Memory and Frame Transfers
 
@@ -260,18 +277,48 @@ This reduction from 160 PDM bits to one PCM sample is called *decimation*. With 
 ### FFT
 
 #### Sequential Radix-2 Architecture
-We are using fixed-point integer arithmetic to represent fractions as whole integers, scaled to a fixed radix of 2. This is useful for hardware with limited memory and compute as it avoids expensive floating-point units (FPU) and constant step spacing.
+
+The sequential FFT and IFFT share a common radix-2 implementation, configured at elaboration for either the forward or inverse transform. Input samples are stored in bit-reversed order, allowing the transformed samples to be returned in natural order.
+
+The transform executes $\log_2(N)$ stages, each consisting of $N/2$ butterfly operations. Intermediate results are stored in synchronous memory and reused between stages.
 
 #### Butterfly operations
 The butterfly operation is the basic calculation used in the Radix-2 FFT and IFFT. A single operation combines two complex values and produces two new values. For two complex inputs **A** and **B**, a butterfly first multiplies **B** by a complex coefficient called the *twiddle factor* **W**. It then adds and subtracts the result.
-**Math is here**
 $$T = W*B, Y_0 = A + T, Y_1 = A-T$$
 The twiddle factor controls how the frequency-domain parts are combined. For the inverse FFT, it has the form: 
-**Math is here**
 $$W=cos(theta)+i*sin(theta)$$
 The angle depends on the butterfly's position and the current stage. The Forward FFT uses the opposite sign for the imaginary part. 
 
+#### Butterfly Pipelining
+
+The butterfly computation is divided into pipeline stages to reduce the combinational critical path and increase throughput.
+
+| Stage | Operation                                            |
+| ----- | ---------------------------------------------------- |
+| E0    | Memory read and operand selection                    |
+| E1    | Multiplication of twiddle factors and operands       |
+| E2    | Combination of complex multiplication products       |
+| E3    | Fixed-point rescaling                                |
+| E4    | Registration of corrected division results           |
+| E5    | Butterfly addition, subtraction and memory writeback |
+
+The pipeline can issue one butterfly per clock cycle. Each FFT stage waits for the remaining pipeline operations to complete before advancing to the next stage.
+
+#### Parity-Based Memory Banking
+
+The intermediate FFT results are distributed across two synchronous memory banks, each containing $N/2$ complex samples.
+
+The memory bank is selected using the XOR reduction of the logical address bits. Since the two operands of a radix-2 butterfly differ by exactly one address bit, their address parities are always different.
+
+This guarantees conflict-free access to both butterfly operands and allows two complex values to be read and two results to be written per clock cycle.
+
 ### Fixed-Point Arithmetic
+
+Twiddle factors are represented as signed integers scaled by 127 rather than floating-point values:
+
+$$W_{\text{int}}=\operatorname{round}(127W)$$
+
+After complex multiplication, the result is divided by 127 to restore the original numerical scale. Additional bits in the working memory accommodate integer growth rather than fractional precision.
 
 #### Sample Widths and Bit Growth
 
@@ -303,15 +350,19 @@ The current implementation mirrors the first half of the band-index table to the
 ### Inverse FFT
 The **Inverse Fast Fourier Transform (IFFT)** combines these frequency components to reconstruct a sequence of time-domain samples. This produces a modified version of the original sound, reflecting the frequencies retained or removed by the frequency-domain filter. 
 
-The audio pipeline uses the `IFFTSeq` module, which receives one complex frequency valie at a time. Each value has a real and an imaginary component (Maybe leave out this, because it would be described earlier), both of which are used in the calculation. The module collects a complete block of values before processing it. This block size is configurable and must be a power of 2. 
+The audio pipeline uses the `IFFTSeq` module, which receives one complex frequency-domain sample at a time through a ready/valid interface. The module collects a complete frame before performing the inverse transform. Each value has a real and an imaginary component (Maybe leave out this, because it would be described earlier), both of which are used in the calculation. The module collects a complete block of values before processing it. This block size is configurable and must be a power of 2. 
 
 `IFFTSeq` uses the same sequential radix-2 core as the forward FFT, configured to perform the inverse transform. The core stores incoming values in bit-reversed order and processes them through a series of butterfly operations. Calculations are spread over multiple clock cycles, with intermediate results stored in memory. The inverse transform uses coefficients with the opposite sine sign to the forward transform and divides results by two at each stage to normalize the output. For a transform of *N* samples, there are Log2(N) stages, so the combined effect is a division by *N*. 
 
 The hardware performs these calculations using signed integers rather than floating-points. The sine and cosine coefficients are scaled by 127 and rounded to integers, and after the multiplication steps, the result is divided by 127 to scale down again. Intermediate values are stored in memory between stages, and divisions truncate toward zero. Therefore the hardware implementation produces a result which is an approximation of the mathematical inverse FFT. 
 
-Once processing is complete, the reconstructed samples are sent out in their original time order using a ready/valid interface. In the audio pipeline, only the real part of each output is stored for the playback. Because the arithmetic uses finite-width integers, rounding and truncation will introduce small differences in the audio returned by the IFFT compared to the original audio sample.
+Once processing is complete, the reconstructed samples are sent out in their original time order using a ready/valid interface. In the audio pipeline, only the real part of each output is stored for the playback. Because the arithmetic uses finite-width integers, coefficient quantization and truncation introduce differences between the reconstructed and original audio samples. Output narrowing may also cause signed overflow, particularly when selectively filtering frequencies.
 
 ### Frame Overlap and Linear Interpolation
+
+The multiplication-based implementation allows Vivado to map the interpolation arithmetic to dedicated DSP resources. This reduces the combinational critical path compared with the shift-and-add implementation.
+
+The interpolation uses complementary weights, preserving the amplitude when both overlapping samples have the same value.
 
 #### Overlapping Frames and Crossfading
 
@@ -400,6 +451,31 @@ The combinational inverse FFT is also checked with a DC input and random complex
 
 `PlaybackTest` checks sample order, exact sample duration and repeated playback. `SpeakerTest` verifies that PWM duty cycle varies with the sample value and that the audio output is enabled. `SampleRateTickTest` checks sample tick timing.
 
+### Frequency-Domain Filter Tests
+
+`SimpleBandpassTest` verifies frequency-bin masking using an all-pass mask, an all-stop mask, individual enabled bands and a random mask.
+
+Both the real and imaginary components are compared against the expected output. The reference model currently reproduces the hardware's frequency mapping, so independent conjugate-symmetry tests are required to verify its mathematical correctness.
+
+#### Frequency Resolution and Band Mapping
+
+The frequency resolution depends on the transform length $N$ and the sampling frequency $f_s$:
+
+$$\Delta f=\frac{f_s}{N}$$
+
+For a sampling frequency of 12.5 kHz, the Nyquist frequency is 6.25 kHz.
+
+| FFT size | Frequency resolution |
+| -------- | -------------------- |
+| 32       | 390.63 Hz            |
+| 128      | 97.66 Hz             |
+| 512      | 24.41 Hz             |
+| 1024     | 12.21 Hz             |
+
+The frequency bands are approximately logarithmically distributed, providing finer frequency control at lower frequencies and wider bands at higher frequencies.
+
+For smaller transform lengths, some frequency bands may contain no frequency bins due to the limited frequency resolution. Increasing the transform length provides finer frequency selection.
+
 ### Top-Level Integration and Configuration Tests
 
 `AudioTopTest` verifies separate recording memories, capture, frame transfers, non-destructive processing, reprocessing and playback against a reference model. Its functional configurations use eight-point transforms, 24-sample recordings and overlaps of 0, 2 and 4 samples. `AudioConfigurationTest` verifies rejection of unsupported configurations. `UartTopTest` tests the UART path with `EmptyDsp`.
@@ -423,9 +499,27 @@ cancelled automatically.
 
 ### FPGA Resource Utilization
 
-Resource utilization should be reported for a specified FFT size, overlap, target device and tool version. Include LUTs, flip-flops, block RAM and DSP usage from the corresponding Vivado utilization report.
+The design was implemented on the Nexys A7-100T (XC7A100T-CSG324-1) using Vivado 2026.1.
+
+The following resource utilization was obtained after placement and routing.
+
+| Resource        | Used | Available | Utilization |
+| --------------- | ---: | --------: | ----------: |
+| LUTs            | 4235 | 63400     | 6.68%       |
+| Flip-flops      | 5344 | 126800    | 4.21%       |
+| Block RAM tiles | 13.5 | 135       | 10.00%      |
+| DSP blocks      | 9    | 240       | 3.75%       |
+| Slices          | 2073 | 15850     | 13.08%      |
+
+The implementation uses only a small portion of the available
+FPGA resources, leaving room for larger transforms, additional
+signal-processing operations or parallel butterfly computation.
 
 ### Timing and Processing Latency
+
+The butterfly pipeline has a writeback latency of five clock cycles but supports issuing one butterfly per clock cycle.
+
+The transform latency does not include external frame transfers or the complete FFT/filter/IFFT processing chain. End-to-end processing latency must therefore be measured separately.
 
 The unstalled sequential-transform latency expected by `SeqTransformTestUtils` is
 
