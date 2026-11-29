@@ -38,12 +38,12 @@ class UartTop(val freq : Int, val baud : Int, val samples : Int, val width: Int,
   dspTop.io.writeEn := false.B
   dspTop.io.start := false.B
   dspTop.io.readAddr := DontCare
-  dspTop.io.readEn := DontCare
+  dspTop.io.readEn := false.B
   dspTop.io.mask := io.mask
   dspTop.io.firstFrame := false.B
 
   object State extends ChiselEnum {
-    val write, run, read = Value
+    val write, launch, run, readRequest, read = Value
   }
 
   val state = RegInit(State.write)
@@ -59,28 +59,42 @@ class UartTop(val freq : Int, val baud : Int, val samples : Int, val width: Int,
         sample := sample + 1.U
         when (sample === (samples - 1).U) {
           sample := 0.U
-          state := State.run
+          state := State.launch
         }
       }
     }
 
-    is (State.run) {
+    is(State.launch) {
       dspTop.io.start := true.B
-      when (dspTop.io.done === true.B) {
-        state := State.read
+      state := State.run
+    }
+
+    is(State.run) {
+      when(dspTop.io.done) {
+        state := State.readRequest
       }
     }
 
-    is (State.read) {
+    is(State.readRequest) {
       dspTop.io.readEn := true.B
       dspTop.io.readAddr := sample
-      when (tx.io.channel.ready) {
-        tx.io.channel.bits := dspTop.io.readData.asUInt
-        tx.io.channel.valid := true.B
-        sample := sample + 1.U
-        when (sample === (samples - 1).U) {
+      state := State.read
+    }
+
+    is(State.read) {
+      dspTop.io.readEn := true.B
+      dspTop.io.readAddr := sample
+
+      tx.io.channel.bits := dspTop.io.readData.asUInt
+      tx.io.channel.valid := true.B
+
+      when(tx.io.channel.fire) {
+        when(sample === (samples - 1).U) {
           sample := 0.U
           state := State.write
+        }.otherwise {
+          sample := sample + 1.U
+          state := State.readRequest
         }
       }
     }
