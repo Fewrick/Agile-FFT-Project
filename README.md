@@ -598,7 +598,10 @@ cancelled automatically.
 
 ### FPGA Resource Utilization
 
-The following post-route resource utilization is from the `AudioTop` Vivado 2026.1 report for the Nexys A7-100T (`xc7a100tcsg324-1`) using `make fpga TOP=AudioTop SAMPLES=1024`.
+The following post-route resource utilization is from the `AudioTop` Vivado 2026.1 report for the Nexys A7-100T (`xc7a100tcsg324-1`) using 
+```bash
+make fpga TOP=AudioTop SAMPLES=1024 OVERLAP_SAMPLES=512 WIDTH=8 SAMPLE_RATE=12500 RECORDING_SAMPLES=13312
+```
 
 | Resource | Used | Available | Utilization |
 | --- | ---: | ---: | ---: |
