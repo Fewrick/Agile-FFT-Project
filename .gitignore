@@ -19,6 +19,7 @@
 !co-simulation/test_generate_hex.py
 !co-simulation/README.md
 !co-simulation/plot_pcm.py
+!co-simulation/reference_dsp.py
 
 # Makefile
 !Makefile

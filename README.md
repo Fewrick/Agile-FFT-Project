@@ -565,7 +565,7 @@ cancelled automatically.
 
 ### FPGA Resource Utilization
 
-The following post-route resource utilization is from the `AudioTop` Vivado 2026.1 report for the Nexys A7-100T (`xc7a100tcsg324-1`).
+The following post-route resource utilization is from the `AudioTop` Vivado 2026.1 report for the Nexys A7-100T (`xc7a100tcsg324-1`) using `make fpga TOP=AudioTop SAMPLES=1024`.
 
 | Resource | Used | Available | Utilization |
 | --- | ---: | ---: | ---: |

@@ -1,7 +1,11 @@
-"""Deterministic signed 8-bit waveform vectors, independent of FFT processing."""
+"""Deterministic signed 8-bit waveform vectors and matching FPGA DSP references."""
 import argparse
 import hashlib
 import json
+import os
+import shlex
+import subprocess
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -171,6 +175,33 @@ def generate_suite(samples=32, output_dir=None, replace=False):
     return _publish(vectors, samples, output_dir, replace)
 
 
+def generate_references(paths, mask=0xFFFF, bands=16, mapping='conjugate', overflow='saturate'):
+    """Run the existing Scala FFTRadix2 reference once for all generated inputs."""
+    paths = [Path(path).resolve() for path in paths]
+    if not paths:
+        return []
+    if any('\n' in str(path) or '\r' in str(path) for path in paths):
+        raise ValueError('Reference input paths must not contain line breaks')
+    root = Path(__file__).resolve().parent.parent
+    sbt = shlex.split(os.environ.get('SBT', 'sbt'))
+    if not sbt:
+        raise ValueError('SBT must name an sbt executable')
+    # A manifest avoids one sbt launch per input and keeps filenames out of sbt's
+    # command parser. The Scala runner writes references beside the inputs.
+    with tempfile.TemporaryDirectory(prefix='fft-reference-') as temp:
+        manifest = Path(temp) / 'inputs.txt'
+        manifest.write_text(''.join(str(path) + '\n' for path in paths), encoding='utf-8')
+        command = (f'runMain cosimulation.GenerateHexReference "{manifest}" '
+                   f'{mask:x} {bands} {mapping} {overflow}')
+        subprocess.run([*sbt, command], cwd=root, check=True)
+    subdir = f'bands{bands}_mask{mask:0{(bands + 3)//4}x}_{mapping}_{overflow}'
+    outputs = [path.parent / 'reference' / subdir / path.name for path in paths]
+    for output in outputs:
+        if not output.is_file():
+            raise ValueError(f'Missing Scala reference output: {output}')
+    return outputs
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -186,10 +217,24 @@ def main():
     parser.add_argument('--output', help='Single waveform filename within the sample-count directory')
     parser.add_argument('--output-dir', type=Path, help='Alternate regression root (contains sample-count directories)')
     parser.add_argument('--replace', action='store_true', help='Replace changed/stale owned batch vectors')
+    parser.add_argument('--mask', type=lambda value: int(value, 0), default=None,
+                        help='FPGA filter mask (default: all bands enabled)')
+    parser.add_argument('--bands', type=int, default=16)
+    parser.add_argument('--mapping', choices=['legacy', 'conjugate'], default='conjugate',
+                        help='Frequency mapping used by RTL (default: conjugate N-k)')
+    parser.add_argument('--overflow', choices=['saturate', 'wrap'], default='saturate',
+                        help='IFFT output narrowing (default: saturate)')
+    parser.add_argument('--input-only', action='store_true',
+                        help='Generate input HEX only, without invoking sbt')
     args = parser.parse_args()
     try:
-        if args.samples <= 0:
-            raise ValueError('samples must be positive')
+        if args.samples < 2 or args.samples & (args.samples - 1):
+            raise ValueError('samples must be a power of two, at least 2')
+        if args.bands < 2:
+            raise ValueError('bands must be at least 2')
+        mask = (1 << args.bands) - 1 if args.mask is None else args.mask
+        if not 0 <= mask < (1 << args.bands):
+            raise ValueError('mask does not fit band count')
         if args.all or args.suite:
             if args.output or args.position != 0:
                 raise ValueError('--output and --position apply only to single waveforms')
@@ -205,7 +250,7 @@ def main():
             if Path(name).name != name or not name.endswith('.hex'):
                 raise ValueError('--output must be a filename ending in .hex; use --output-dir for directories')
             values = quantize(generate_waveform(args.waveform or 'sine', args.samples, args.amplitude,
-                              2 if args.frequency is None else args.frequency, args.phase, args.seed, args.position))
+                              min(2, args.samples // 2) if args.frequency is None else args.frequency, args.phase, args.seed, args.position))
             # Single generation updates one owned vector, preserving the rest of a suite.
             directory = vector_directory(args.samples, args.output_dir)
             manifest = directory / '.generated.json'
@@ -217,7 +262,10 @@ def main():
             paths = _publish(vectors, args.samples, args.output_dir, args.replace)
         for path in paths:
             print(f'Generated {path}')
-    except (ValueError, OSError) as error:
+        if not args.input_only:
+            for path in generate_references(paths, mask, args.bands, args.mapping, args.overflow):
+                print(f'Reference {path}')
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
 
 

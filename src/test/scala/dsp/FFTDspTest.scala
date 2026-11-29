@@ -1,6 +1,7 @@
 
 package dsp
 
+import util.SignalTestUtils.wrapSigned
 import util.FrequencyMaskReference.maskIndex
 import util.SignalTestUtils.wrapSigned
 import chisel3._
@@ -11,10 +12,18 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import cosimulation.{ComplexValue, FFTRadix2}
 
+
 import scala.util.Random
 
 class FFTDspTest extends AnyFlatSpec with ChiselScalatestTester with Matchers {
   behavior of "FFTDsp"
+
+  def saturateSigned(value: Int, width: Int): Int = {
+    val min = -(1 << (width - 1))
+    val max = (1 << (width - 1)) - 1
+
+    math.max(min, math.min(max, value))
+  }
 
   val samples = 32
   val bands = 16
@@ -70,7 +79,7 @@ class FFTDspTest extends AnyFlatSpec with ChiselScalatestTester with Matchers {
           val input = signal.slice(frame * (samples - overlap), frame * (samples - overlap) + samples)
           val mask = Seq(0xFFFF, 0x00FF, 0x0000, 0xFFFF, 0xAAAA)(frame)
           val first = frame == 0 || frame == 3
-          val raw = referenceDSP(input, mask).map(v => wrapSigned(v, inputWidth))
+          val raw = referenceDSP(input, mask).map(v => saturateSigned(v, inputWidth))
           val expected = raw.zipWithIndex.map { case (b, i) =>
             if (!first && i < overlap) {
               val a = previous(samples - overlap + i)
@@ -150,7 +159,7 @@ class FFTDspTest extends AnyFlatSpec with ChiselScalatestTester with Matchers {
         val inputData = Seq.fill(samples)(random.nextInt(256) - 128)
 
         // Expected output from software model
-        val expected = referenceDSP(inputData, mask).map(v => wrapSigned(v, inputWidth))
+        val expected = referenceDSP(inputData, mask).map(v => saturateSigned(v, inputWidth))
 
         // -------------------------
         // Write input samples
