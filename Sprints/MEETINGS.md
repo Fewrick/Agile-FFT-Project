@@ -178,6 +178,18 @@ What to do now?
 
 # Final Meeting (30/11/2026)
 - Finished README
-- Generating reference i/o through scala and python (co-simulation)
+- Changed the `FFTDsp.scala` to use SyncReadMem instead of registers (better hardware utilization)
+- Generating reference i/o test-vectors using scala and python (co-simulation)
 - Physical reference testing over uart
+    - Found uart/FFTDsp handshake issues that were fixed
 - Linear interpolation added as a possible dsp feature for fft's
+- Implemented AudioTop for recording, filtering, and outputting using on-board microphone/speaker
+- Changed to logarithmic spaced filter bands for the bandpass filter
+- Polished command line arguments through `make` for the hardware generator (`UartTop` and `AudioTop`)
+- Created python for processing mp3 files on the board (`uart-audio-processor.py`)
+
+Future work:
+- Improve PDM decimation with a higher-order anti-aliasing filter.
+- Investigate properly normalized windowed overlap-add processing to reduce frame-boundary artifacts.
+- Add full-size audio reconstruction tests and compare original and processed recordings.
+- Explore parallel butterfly processing and continuous streaming audio.

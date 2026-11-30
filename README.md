@@ -673,10 +673,7 @@ The FFT comparison plot can be generated using `make image`. Full-size audio qua
 To assess the effect of frame overlap, compare reconstruction error (for example, mean absolute error in PCM units), discontinuities near frame boundaries and playback quality with overlap disabled and enabled. Quantitative full-size reconstruction results and listening-test observations remain to be documented.
 
 ## Future Work
-
-- Correct the frequency-mask conjugate mapping and add independent symmetry tests.
-- Replace IFFT output wrapping with saturation and investigate wider fractional precision.
-- Improve PDM decimation with a higher-order anti-aliasing filter.
+- Improve PDM-to-PCM conversion by replacing the current boxcar decimation filter with better filter to improve high-frequency noise attenuation and reduce aliasing.
 - Investigate properly normalized windowed overlap-add processing to reduce frame-boundary artifacts.
-- Add full-size audio reconstruction tests and compare original and processed recordings.
-- Explore parallel butterfly processing and continuous streaming audio.
+- Add full-size audio reconstruction tests in simulation and compare original and processed recordings.
+- Explore benefits/demerits of parallel butterfly processing and continuous streaming audio.

@@ -26,7 +26,7 @@ class BandpassFilter(val inputWidth : Int, val samples : Int, val bands : Int) e
         return cutoffs.length - 1
     }
 
-    // Due to the mirroring of the FFT output, input iindex 0 and input index samples-1 should 
+    // Due to the mirroring of the FFT output, input index 0 and input index samples-1 should 
     // map to the same switch, so should input index 1 and input index samples-2, etc.
     val idxList = (0 until samples).map { bin =>
         val mirroredBin = math.min(bin, samples - bin)
