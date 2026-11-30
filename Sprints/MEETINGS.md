@@ -150,3 +150,34 @@
 - Hex files for testvectors for tests on board (workflow; have a Scala (or python) file generate them)
 - Start writing the README and create figures (needs to be done-done the 29th at midnight)
 - Finish the simple microphone test (Marylou; should be done today hopefully)
+
+# Meeting 8 (21/11/2026)
+What has been done?
+- Sebastian and Mads fixed the timing and area issue when synthesizing
+    - There's now an issue with sbt run on large sample sizes (not when Mads does it)
+        - Mads has an idea of how to fix
+- Seb has tried running the FFT on the board
+    - There is no co-simulation test for the sequential FFT
+        - The hardware version should have the exact same rounding as the software rounding, as the software version should use the same data size/type as the hardware
+
+
+What to do now?
+- Fred works on the testvectors today
+- Co-simulation test for the sequential FFT with the scala (they need to be exactly the same)
+    - should test on all the testvectors that Fred will make
+    - Mads looks into a collective FFT test
+- A new audio top, that takes an empty DSP, then you press a button to sample for one second (saved in one memory), a second button to run it through the DSP (save in a different memory), third button to play from the third memory (LEDs to show when it is done with the different stages)
+    - Keep in mind that it needs to be a power of 2
+        - We should be able to have a memory when sampling at 12 kHz
+        - Marylou might look into i monday, but might not be able to alone
+        - If Robert has time, he can look into it as well
+- Python record + play audio for UART version (from last weeks to-do) (seb looks into it)
+- README
+    - Marylou might start looking at some figures for the readme
+    - If Robert has time, he can look into it as well
+
+# Final Meeting (30/11/2026)
+- Finished README
+- Generating reference i/o through scala and python (co-simulation)
+- Physical reference testing over uart
+- Linear interpolation added as a possible dsp feature for fft's
