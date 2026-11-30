@@ -26,8 +26,9 @@ class BandpassFilter(val inputWidth : Int, val samples : Int, val bands : Int) e
         return cutoffs.length - 1
     }
 
-    // Due to the mirroring of the FFT output, input index 0 and input index samples-1 should 
-    // map to the same switch, so should input index 1 and input index samples-2, etc.
+    // Conjugate FFT bins k and (samples - k) % samples must map to the same
+    // frequency band to preserve conjugate symmetry during filtering.
+    // Bin 0 (DC) and bin samples/2 (Nyquist) are their own conjugate partners.
     val idxList = (0 until samples).map { bin =>
         val mirroredBin = math.min(bin, samples - bin)
         find(mirroredBin)
