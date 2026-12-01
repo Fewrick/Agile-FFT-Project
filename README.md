@@ -15,6 +15,9 @@ Repository for the DTU Agile Hardware Design course [Agile Hardware Design [0220
 - [Results](#results)
 - [Future Work](#future-work)
 
+## AI Statement
+AI was used to support research into the underlying mathematical concepts, assist in the development of Python-based co-simulation, and review written text for clarity, grammar, and consistency.
+
 ## Introduction / Motivation
 
 We wanted to explore how digital signal processing could be implemented directly in hardware, from capturing an audio signal to transforming it into the frequency domain, filtering selected frequencies and reconstructing the processed signal for playback.

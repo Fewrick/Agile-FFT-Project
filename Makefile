@@ -3,6 +3,7 @@
 # ============================================================
 
 PYTHON ?= python
+ARGS ?= 
 SBT ?= sbt
 SBT_ARGS ?= -Dsamples=$(SAMPLES) -DoverlapSamples=$(OVERLAP_SAMPLES) -Dwidth=$(WIDTH) -DsampleRate=$(SAMPLE_RATE) -DclkFreq=$(CLK_FREQ) -Dbaud=$(BAUD) -Ddsp=$(DSP) $(if $(RECORDING_SAMPLES),-DrecordingSamples=$(RECORDING_SAMPLES))
 
@@ -119,7 +120,7 @@ fpga-flash-windows:
 .PHONY: test-generated-hex-board $(wildcard co-simulation/generated_hex/1024/*.test)
 
 co-simulation/generated_hex/1024/%.test: co-simulation/generated_hex/1024/%.hex co-simulation/generated_hex/1024/reference/bands16_maskffff_conjugate_saturate/%.hex
-	$(PYTHON) uart-communicator.py -i $< -x $(word 2,$^)
+	$(PYTHON) uart-communicator.py -i $< -x $(word 2,$^) $(ARGS)
 
 test-generated-hex-board: $(subst .hex,.test,$(wildcard co-simulation/generated_hex/1024/*.hex))
 
